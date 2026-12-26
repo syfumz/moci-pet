@@ -1,0 +1,44 @@
+name: Build RPK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node test/test.mjs
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [redmi-watch6, xiaomi-band11]
+    defaults:
+      run:
+        working-directory: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+      - run: ls -l dist/*.rpk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moci-${{ matrix.device }}
+          path: ${{ matrix.device }}/dist/*.rpk
+          if-no-files-found: error
