@@ -2,7 +2,7 @@
 
 [![Build RPK](https://github.com/syfumz/moci-pet/actions/workflows/build.yml/badge.svg)](https://github.com/syfumz/moci-pet/actions/workflows/build.yml)
 
-**Moci** adalah game peliharaan virtual untuk **Redmi Watch 6** dan **Xiaomi Band 11**. Kamu merawat mochi kecil berdaun dua: memberinya makan, memandikannya, mengajaknya bermain, dan menidurkannya. Makin rajin dirawat, levelnya naik dan dia mendapat bunga, pita, sampai mahkota.
+**Moci** adalah game peliharaan virtual untuk **Redmi Watch 6** dan **Xiaomi Band 11**. Semuanya berawal dari sebutir telur. Ketuk sampai menetas, lalu rawat Moci sampai dia tumbuh dari bayi menjadi dewasa.
 
 - Berjalan sepenuhnya di perangkat: tanpa internet, tanpa akun, tanpa pengumpulan data
 - Cukup dijenguk 2 sampai 3 kali sehari
@@ -12,46 +12,62 @@
 
 ![Pratinjau tampilan Moci](docs/preview.png)
 
-> Baris atas Redmi Watch 6, baris bawah Band 11. Gambar ini dirender di browser dari kode aplikasi, bukan foto perangkat atau emulator.
+> Dua baris atas Redmi Watch 6, dua baris bawah Band 11. Gambar ini dirender di browser dari kode aplikasi, bukan foto perangkat atau emulator.
 
 ## Status
 
-Versi **1.2.0**
+Versi **2.0.0**
 
-- Logika permainan punya tes otomatis.
-- File `.rpk` berhasil di-build otomatis lewat GitHub Actions.
+- Aturan permainan punya tes otomatis, dan alur layar diuji lewat simulasi di browser.
+- File `.rpk` di-build otomatis lewat GitHub Actions.
 - **Belum dicoba di jam atau band asli.** Kalau kamu mencobanya, laporkan hasilnya lewat *issue*.
 
 ## Fitur
 
 | Fitur | Penjelasan |
 |---|---|
-| Beri makan | Menambah rasa kenyang, dengan animasi makan |
-| Mandi | Membersihkan Moci, dengan animasi gelembung |
-| Mini game | Tebak daun ada di **Kiri** atau **Kanan** |
-| Tidur / bangun | Memulihkan energi |
-| Elus | Ketuk badan Moci |
-| Level | Naik setiap 20 XP |
-| Aksesori | Bunga (Lv 3), pita (Lv 6), mahkota (Lv 10) |
-| Ekspresi | Senang, lapar, mengantuk, sedih, kotor, tidur, dan kedip |
-| Status di tombol | Bar di bawah tombol: hijau (aman), kuning (di bawah 60), merah (di bawah 30) |
-| Pemandangan | Taman saat siang, langit berbintang saat Moci tidur |
+| Menetas | Ketuk telur 3 kali |
+| Tumbuh | Bayi, lalu Anak (Lv 4), lalu Dewasa (Lv 8). Bentuknya ikut berubah |
+| Rawat | Makan, Mandi, Tidur, dan elus |
+| Mini game | Tebak daun di kiri atau kanan, 3 ronde |
+| Misi harian | Makan 2 kali, main 1 kali, mandi 1 kali. Hadiah +10 XP |
+| Lemari | Ganti aksesori dan warna badan |
+| Balon pikiran | Moci menunjukkan apa yang dia butuhkan, dan tombolnya ikut melompat |
+| Ekspresi | Berkedip, melirik, senang, lapar, mengantuk, sedih, kotor, tidur |
+| Pemandangan | Siang, sore, dan malam mengikuti jam |
 | Waktu nyata | Kondisi tetap berubah saat aplikasi ditutup |
 | Simpan otomatis | Progres tersimpan di perangkat |
-| Getar | Getaran pendek saat aksi berhasil |
 
 Moci **tidak bisa mati**. Kalau diabaikan, dia hanya lapar, kotor, atau sedih.
 
-## Membaca status
+### Koleksi yang bisa dibuka
 
-| Tombol | Bar di bawahnya menunjukkan |
+| Level | Yang terbuka |
 |---|---|
-| Makan | Kenyang |
-| Main | Senang |
-| Mandi | Bersih |
-| Tidur | Energi |
+| 1 | Warna Susu |
+| 2 | Aksesori Bunga |
+| 3 | Aksesori Pita |
+| 4 | Tahap Anak, warna Sakura |
+| 5 | Topi pesta |
+| 6 | Warna Matcha |
+| 7 | Kacamata |
+| 8 | Tahap Dewasa |
+| 10 | Mahkota |
 
-Bar tipis di bawah tulisan level adalah XP menuju level berikutnya.
+Level naik setiap 20 XP.
+
+## Tombol dan layar
+
+| Tombol | Fungsi | Bar di bawahnya |
+|---|---|---|
+| Makan | Memberi makan | Kenyang |
+| Main | Mini game | Senang |
+| Mandi | Memandikan | Bersih |
+| Tidur / Bangun | Tidur atau bangun | Energi |
+| Bintang (kiri atas) | Misi harian dan angka status | - |
+| Kaus (kanan atas) | Lemari | - |
+
+Bar berwarna hijau (aman), kuning (di bawah 60), atau merah (di bawah 30). Bar tipis di bawah level adalah XP menuju level berikutnya.
 
 ## Perangkat yang didukung
 
@@ -112,11 +128,10 @@ Setelah terpasang, hubungkan lagi perangkat ke Mi Fitness. Moci muncul di daftar
 |---|---|---|---|
 | **Makan** | Kenyang +25, Bersih -5 | 2 | Kenyang 95 ke atas, atau sedang tidur |
 | **Mandi** | Bersih jadi 100 | 2 | Bersih 95 ke atas, atau sedang tidur |
-| **Main**, tebakan benar | Senang +20, Energi -10, Kenyang -5 | 5 | Energi di bawah 15, Kenyang di bawah 10, atau sedang tidur |
-| **Main**, tebakan salah | Senang +8, Energi -10, Kenyang -5 | 2 | sama seperti di atas |
+| **Main** (3 ronde) | Senang +5, ditambah 6 per tebakan benar. Energi -10, Kenyang -5 | 1, ditambah 2 per benar | Energi di bawah 15, Kenyang di bawah 10, atau sedang tidur |
 | **Tidur** | Energi pulih 20 per jam | - | Energi 95 ke atas |
-| **Elus** | Senang +3, sekali per 30 detik | - | Sedang tidur |
-| Geser ke kanan | Keluar dari aplikasi | - | - |
+| **Elus** (ketuk Moci) | Senang +3, sekali per 30 detik | - | Sedang tidur |
+| Geser ke kanan | Kembali, atau keluar dari layar utama | - | - |
 
 Perubahan seiring waktu (nilai 0 sampai 100):
 
@@ -125,7 +140,7 @@ Perubahan seiring waktu (nilai 0 sampai 100):
 | Bangun | -6 per jam | -4 per jam | -5 per jam | -4 per jam |
 | Tidur | -3 per jam | -1 per jam | +20 per jam | -1 per jam |
 
-Moci bangun sendiri saat energinya penuh. Peliharaan baru mulai dari angka 80, jadi cukup dijenguk 2 sampai 3 kali sehari.
+Moci bangun sendiri saat energinya penuh. Kalau kamu memperbarui dari versi 1.x, peliharaanmu tidak kembali jadi telur. Peliharaan baru mulai dari angka 80, jadi cukup dijenguk 2 sampai 3 kali sehari.
 
 ## Tanya jawab
 
@@ -151,6 +166,7 @@ Menghapus aplikasi kemungkinan ikut menghapus progres. Perhitungan waktu juga me
 
 | Versi | Perubahan |
 |---|---|
+| **2.0.0** | Menetas dari telur, tiga tahap tumbuh, warna dan aksesori, misi harian, game 3 ronde, layar Misi dan Lemari |
 | **1.2.0** | Karakter digambar ulang, latar taman dan malam, status digabung ke tombol berikon |
 | **1.1.0** | Mandi, mini game tebak daun, level dan aksesori, animasi makan dan mandi |
 | **1.0.0** | Versi pertama: makan, main, tidur, elus |
@@ -174,9 +190,10 @@ Folder `src/` di kedua proyek **dibuat otomatis**. Ubah sumbernya di `tools/`, l
 ```bash
 python3 tools/build_projects.py   # perlu Python 3 dan Pillow
 node test/test.mjs                # tes logika
-python3 tools/preview.py          # opsional, perlu Playwright
+python3 tools/sim.py              # uji alur di browser dan buat pratinjau (perlu Playwright)
 ```
 
 - `tools/pet.js`: aturan permainan
+- `tools/page.js`: logika layar
 - `tools/art.py`: gambar Moci, latar, dan ikon tombol
 - `tools/build_projects.py`: tampilan dan konfigurasi tiap perangkat

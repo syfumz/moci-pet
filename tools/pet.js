@@ -1,4 +1,4 @@
-// Logika peliharaan. Murni JavaScript, tanpa API jam, supaya bisa dites di komputer.
+// Aturan permainan. Murni JavaScript: waktu selalu dikirim dari luar, supaya bisa dites.
 export const SAVE_KEY = 'moci_v1'
 
 const HOUR = 3600000
@@ -7,10 +7,42 @@ const SLEEP = { kenyang: -3, senang: -1, energi: 20, bersih: -1 }
 const PAT_COOLDOWN = 30000
 const XP_PER_LEVEL = 20
 
+export const KETUK_MENETAS = 3
+export const RONDE = 3
+export const HADIAH_MISI = 10
+export const TARGET_MISI = { makan: 2, main: 1, mandi: 1 }
+
+export const AKSESORI = [
+  { id: 'polos', nama: 'Tanpa', lv: 1 },
+  { id: 'bunga', nama: 'Bunga', lv: 2 },
+  { id: 'pita', nama: 'Pita', lv: 3 },
+  { id: 'topi', nama: 'Topi', lv: 5 },
+  { id: 'kacamata', nama: 'Kacamata', lv: 7 },
+  { id: 'mahkota', nama: 'Mahkota', lv: 10 }
+]
+export const WARNA = [
+  { id: 'putih', nama: 'Susu', lv: 1 },
+  { id: 'sakura', nama: 'Sakura', lv: 4 },
+  { id: 'matcha', nama: 'Matcha', lv: 6 }
+]
+export const TAHAP = [
+  { id: 'bayi', nama: 'Bayi', lv: 1 },
+  { id: 'anak', nama: 'Anak', lv: 4 },
+  { id: 'dewasa', nama: 'Dewasa', lv: 8 }
+]
+
 const clamp = (v) => Math.max(0, Math.min(100, v))
 
 export function newPet(now) {
-  return { kenyang: 80, senang: 80, energi: 80, bersih: 80, xp: 0, tidur: false, lahir: now, update: now, elus: 0 }
+  return {
+    kenyang: 80, senang: 80, energi: 80, bersih: 80, xp: 0, tidur: false,
+    lahir: now, update: now, elus: 0, ketuk: 0, warna: 'putih', aksesori: 'polos',
+    hari: '', misiMakan: 0, misiMain: 0, misiMandi: 0, misiKlaim: false
+  }
+}
+
+export function isEgg(pet) {
+  return pet.ketuk < KETUK_MENETAS
 }
 
 function apply(pet, rate, hours) {
@@ -20,10 +52,11 @@ function apply(pet, rate, hours) {
   pet.bersih = clamp(pet.bersih + rate.bersih * hours)
 }
 
-// Hitung waktu yang lewat, termasuk saat app ditutup.
+// Hitung waktu yang lewat, termasuk saat app ditutup. Telur tidak berubah.
 export function tick(pet, now) {
   let hours = Math.max(0, now - pet.update) / HOUR
   pet.update = now
+  if (isEgg(pet)) return pet
   if (pet.tidur) {
     const sampaiPenuh = (100 - pet.energi) / SLEEP.energi
     if (hours < sampaiPenuh) {
@@ -31,75 +64,135 @@ export function tick(pet, now) {
       return pet
     }
     apply(pet, SLEEP, sampaiPenuh)
-    pet.tidur = false // bangun sendiri kalau energi penuh
+    pet.tidur = false
     hours -= sampaiPenuh
   }
   apply(pet, AWAKE, hours)
   return pet
 }
 
+export function crack(pet, now) {
+  if (!isEgg(pet)) return { ok: false, pesan: '' }
+  pet.ketuk += 1
+  pet.update = now
+  if (isEgg(pet)) return { ok: true, pesan: pet.ketuk === 1 ? 'Krek...' : 'Sedikit lagi!' }
+  pet.lahir = now
+  return { ok: true, pesan: 'Halo! Aku Moci', menetas: true }
+}
+
 export function level(pet) {
   return Math.floor(pet.xp / XP_PER_LEVEL) + 1
 }
 
-// Kemajuan menuju level berikutnya, 0 sampai 1
 export function xpProgress(pet) {
   return (pet.xp % XP_PER_LEVEL) / XP_PER_LEVEL
 }
 
-// Aksesori yang terbuka sesuai level
-export function accessory(pet) {
+export function stage(pet) {
   const lv = level(pet)
-  if (lv >= 10) return 'mahkota'
-  if (lv >= 6) return 'pita'
-  if (lv >= 3) return 'bunga'
-  return 'polos'
+  return lv >= TAHAP[2].lv ? TAHAP[2] : lv >= TAHAP[1].lv ? TAHAP[1] : TAHAP[0]
 }
 
-// Tambah XP; kalau naik level, pesannya diganti
-function reward(pet, xp, pesan) {
-  const sebelum = level(pet)
+export function unlocked(pet, item) {
+  return level(pet) >= item.lv
+}
+
+// Pakai warna atau aksesori. kind: 'warna' atau 'aksesori'
+export function equip(pet, kind, id) {
+  const daftar = kind === 'warna' ? WARNA : AKSESORI
+  const item = daftar.filter((x) => x.id === id)[0]
+  if (!item || !unlocked(pet, item)) return false
+  pet[kind] = id
+  return true
+}
+
+export function dayKey(now) {
+  const d = new Date(now)
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()
+}
+
+export function resetMission(pet, now) {
+  const hari = dayKey(now)
+  if (pet.hari === hari) return
+  pet.hari = hari
+  pet.misiMakan = 0
+  pet.misiMain = 0
+  pet.misiMandi = 0
+  pet.misiKlaim = false
+}
+
+// Tambah XP dan hitung misi harian
+function reward(pet, now, xp, pesan, misi) {
+  const lvLama = level(pet)
+  const tahapLama = stage(pet).id
+  const hasil = { ok: true, pesan }
   pet.xp += xp
-  return { ok: true, pesan: level(pet) > sebelum ? 'Naik level ' + level(pet) + '!' : pesan }
+  resetMission(pet, now)
+  if (misi) {
+    pet[misi] += 1
+    const selesai = pet.misiMakan >= TARGET_MISI.makan && pet.misiMain >= TARGET_MISI.main && pet.misiMandi >= TARGET_MISI.mandi
+    if (selesai && !pet.misiKlaim) {
+      pet.misiKlaim = true
+      pet.xp += HADIAH_MISI
+      hasil.pesan = 'Misi selesai! +' + HADIAH_MISI + ' XP'
+      hasil.istimewa = true
+    }
+  }
+  if (stage(pet).id !== tahapLama) {
+    hasil.pesan = 'Tumbuh jadi ' + stage(pet).nama + '!'
+    hasil.istimewa = true
+  } else if (level(pet) > lvLama) {
+    hasil.pesan = 'Naik level ' + level(pet) + '!'
+    hasil.istimewa = true
+  }
+  return hasil
+}
+
+function busy(pet, now) {
+  tick(pet, now)
+  if (isEgg(pet)) return { ok: false, pesan: 'Belum menetas' }
+  if (pet.tidur) return { ok: false, pesan: 'Sst, lagi tidur' }
+  return null
 }
 
 export function feed(pet, now) {
-  tick(pet, now)
-  if (pet.tidur) return { ok: false, pesan: 'Sst, lagi tidur' }
+  const tolak = busy(pet, now)
+  if (tolak) return tolak
   if (pet.kenyang >= 95) return { ok: false, pesan: 'Sudah kenyang' }
   pet.kenyang = clamp(pet.kenyang + 25)
   pet.bersih = clamp(pet.bersih - 5)
-  return reward(pet, 2, 'Nyam nyam!')
+  return reward(pet, now, 2, 'Nyam nyam!', 'misiMakan')
 }
 
 export function bath(pet, now) {
-  tick(pet, now)
-  if (pet.tidur) return { ok: false, pesan: 'Sst, lagi tidur' }
+  const tolak = busy(pet, now)
+  if (tolak) return tolak
   if (pet.bersih >= 95) return { ok: false, pesan: 'Masih bersih' }
   pet.bersih = 100
-  return reward(pet, 2, 'Segar!')
+  return reward(pet, now, 2, 'Segar!', 'misiMandi')
 }
 
-// Mini game: tebak daun di kiri atau kanan. Cek dulu apakah boleh main.
 export function canPlay(pet, now) {
-  tick(pet, now)
-  if (pet.tidur) return { ok: false, pesan: 'Sst, lagi tidur' }
+  const tolak = busy(pet, now)
+  if (tolak) return tolak
   if (pet.energi < 15) return { ok: false, pesan: 'Terlalu capek' }
   if (pet.kenyang < 10) return { ok: false, pesan: 'Makan dulu ya' }
-  return { ok: true, pesan: 'Daunnya di mana?' }
+  return { ok: true, pesan: '' }
 }
 
-export function play(pet, now, menang) {
+// benar: jumlah tebakan benar dari RONDE
+export function play(pet, now, benar) {
   const boleh = canPlay(pet, now)
   if (!boleh.ok) return boleh
-  pet.senang = clamp(pet.senang + (menang ? 20 : 8))
+  pet.senang = clamp(pet.senang + 5 + benar * 6)
   pet.energi = clamp(pet.energi - 10)
   pet.kenyang = clamp(pet.kenyang - 5)
-  return reward(pet, menang ? 5 : 2, menang ? 'Benar! Hore!' : 'Yah, salah')
+  return reward(pet, now, 1 + benar * 2, 'Benar ' + benar + ' dari ' + RONDE + '!', 'misiMain')
 }
 
 export function toggleSleep(pet, now) {
   tick(pet, now)
+  if (isEgg(pet)) return { ok: false, pesan: 'Belum menetas' }
   if (pet.tidur) {
     pet.tidur = false
     return { ok: true, pesan: 'Sudah bangun' }
@@ -132,16 +225,27 @@ export function ageDays(pet, now) {
   return Math.floor(Math.max(0, now - pet.lahir) / (24 * HOUR))
 }
 
-// Data rusak atau kosong -> null
+// Data rusak atau kosong -> null. Data versi 1.x dilengkapi.
 export function parse(text) {
   if (!text) return null
   try {
     const p = JSON.parse(text)
-    if (p && p.bersih === undefined) p.bersih = 80
-    if (p && p.xp === undefined) p.xp = 0
-    const angka = ['kenyang', 'senang', 'energi', 'bersih', 'xp', 'lahir', 'update', 'elus']
-    if (!p || !angka.every((k) => typeof p[k] === 'number' && isFinite(p[k]))) return null
-    p.tidur = p.tidur === true
+    if (!p) return null
+    const wajib = ['kenyang', 'senang', 'energi', 'lahir', 'update', 'elus']
+    if (!wajib.every((k) => typeof p[k] === 'number' && isFinite(p[k]))) return null
+    if (p.bersih === undefined) p.bersih = 80
+    if (p.xp === undefined) p.xp = 0
+    const baku = newPet(p.lahir)
+    if (p.ketuk === undefined) {
+      p.ketuk = KETUK_MENETAS // peliharaan lama tidak kembali jadi telur
+      const lv = level(p)
+      p.aksesori = lv >= 10 ? 'mahkota' : lv >= 6 ? 'pita' : lv >= 3 ? 'bunga' : 'polos'
+    }
+    Object.keys(baku).forEach((k) => {
+      if (typeof p[k] !== typeof baku[k]) p[k] = baku[k]
+    })
+    if (!WARNA.some((x) => x.id === p.warna)) p.warna = 'putih'
+    if (!AKSESORI.some((x) => x.id === p.aksesori)) p.aksesori = 'polos'
     return p
   } catch (e) {
     return null

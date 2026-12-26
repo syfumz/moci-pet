@@ -1,36 +1,51 @@
 import assert from 'node:assert/strict'
 import * as P from '../tools/pet.js'
-const H = 3600000, T = 1e12
+const H = 3600000, T = new Date(2026, 0, 10, 8).getTime()
+const hatched = () => { const p = P.newPet(T); for (let i = 0; i < 3; i++) P.crack(p, T); return p }
+
+// telur
 let p = P.newPet(T)
-P.tick(p, T + 5 * H); assert.equal(p.kenyang, 50); assert.equal(p.senang, 60); assert.equal(p.energi, 55)
-P.tick(p, T + 500 * H); assert.equal(p.kenyang, 0); assert.equal(P.mood(p), 'lapar')
-assert.equal(P.play(p, p.update, true).pesan, 'Terlalu capek')
-assert.ok(P.feed(p, p.update).ok); assert.equal(p.kenyang, 25)
-assert.ok(P.toggleSleep(p, p.update).ok); assert.equal(P.mood(p), 'tidur')
-assert.equal(P.feed(p, p.update).ok, false)
-// energi 0 -> penuh dalam 5 jam, lalu bangun; sisa 2 jam dihitung sebagai bangun
-P.tick(p, p.update + 7 * H); assert.equal(p.tidur, false); assert.equal(p.energi, 90); assert.equal(p.kenyang, 0)
-p = P.newPet(T); const u = p.kenyang; P.tick(p, T - H); assert.equal(p.kenyang, u) // jam mundur
-p = P.newPet(T); assert.equal(P.toggleSleep(p, T).ok, true); p.tidur = false; p.energi = 100
-assert.equal(P.toggleSleep(p, T).pesan, 'Belum ngantuk')
+assert.ok(P.isEgg(p)); P.tick(p, T + 100 * H); assert.equal(p.kenyang, 80)
+assert.equal(P.feed(p, p.update).pesan, 'Belum menetas')
+P.crack(p, p.update); P.crack(p, p.update); const lahir = P.crack(p, T + 101 * H)
+assert.ok(lahir.menetas); assert.equal(P.isEgg(p), false); assert.equal(p.lahir, T + 101 * H)
+
+// waktu
+p = hatched(); P.tick(p, T + 5 * H)
+assert.deepEqual([p.kenyang, p.senang, p.energi, p.bersih], [50, 60, 55, 60])
+P.tick(p, T + 500 * H); assert.equal(P.mood(p), 'lapar'); assert.equal(P.canPlay(p, p.update).pesan, 'Terlalu capek')
+assert.ok(P.feed(p, p.update).ok); assert.ok(P.toggleSleep(p, p.update).ok); assert.equal(P.mood(p), 'tidur')
+P.tick(p, p.update + 7 * H); assert.equal(p.tidur, false); assert.equal(p.energi, 90)
+p = hatched(); P.tick(p, T - H); assert.equal(p.kenyang, 80)
+
+// mandi, elus
+p = hatched(); p.bersih = 10; assert.equal(P.mood(p), 'kotor'); assert.ok(P.bath(p, T).ok); assert.equal(P.bath(p, T).ok, false)
 assert.ok(P.pat(p, T + 40000).ok); assert.equal(P.pat(p, T + 41000).ok, false)
+
+// game: makin banyak benar, makin besar hadiah
+const a = hatched(), b = hatched(); a.senang = b.senang = 40
+P.play(a, T, 3); P.play(b, T, 0); assert.equal(a.senang, 63); assert.equal(b.senang, 45); assert.equal(a.xp, 7); assert.equal(b.xp, 1)
+
+// level dan tahap
+p = hatched(); assert.equal(P.stage(p).id, 'bayi')
+p.xp = 59; p.kenyang = 10; assert.equal(P.feed(p, T).pesan, 'Tumbuh jadi Anak!')
+p.xp = 140; assert.equal(P.stage(p).id, 'dewasa')
+
+// lemari
+p = hatched(); assert.equal(P.equip(p, 'aksesori', 'mahkota'), false); assert.equal(P.equip(p, 'warna', 'sakura'), false)
+p.xp = 200; assert.ok(P.equip(p, 'aksesori', 'mahkota')); assert.ok(P.equip(p, 'warna', 'matcha')); assert.equal(P.equip(p, 'warna', 'x'), false)
+
+// misi harian: sekali per hari
+p = hatched(); p.kenyang = 10; p.bersih = 10
+P.feed(p, T); P.feed(p, T); P.bath(p, T); const xp = p.xp
+assert.equal(P.play(p, T, 0).pesan, 'Misi selesai! +10 XP'); assert.equal(p.xp, xp + 1 + 10)
+P.play(p, T, 0); assert.equal(p.xp, xp + 1 + 10 + 1)
+P.resetMission(p, T + 24 * H); assert.equal(p.misiMakan, 0); assert.equal(p.misiKlaim, false)
+
+// simpan dan data lama
 assert.deepEqual(P.parse(JSON.stringify(p)), p)
 for (const bad of ['', 'x', '{}', 'null', '{"kenyang":"1"}']) assert.equal(P.parse(bad), null)
-assert.equal(P.ageDays(p, T + 49 * H), 2)
-// mandi
-p = P.newPet(T); p.bersih = 10; assert.equal(P.mood(p), 'kotor')
-assert.ok(P.bath(p, T).ok); assert.equal(p.bersih, 100); assert.equal(P.bath(p, T).ok, false)
-// mini game: menang lebih besar hadiahnya
-const a = P.newPet(T), b = P.newPet(T)
-P.play(a, T, true); P.play(b, T, false)
-assert.equal(a.senang, 100); assert.equal(b.senang, 88); assert.equal(a.xp, 5); assert.equal(b.xp, 2)
-// level dan aksesori
-p = P.newPet(T); assert.equal(P.level(p), 1); assert.equal(P.accessory(p), 'polos')
-p.xp = 19; p.kenyang = 10; assert.equal(P.feed(p, T).pesan, 'Naik level 2!')
-p.xp = 40; assert.equal(P.accessory(p), 'bunga'); p.xp = 100; assert.equal(P.accessory(p), 'pita')
-p.xp = 180; assert.equal(P.accessory(p), 'mahkota')
-p.xp = 25; assert.equal(P.xpProgress(p), 0.25)
-// data versi 1.0 tetap terbaca
-const lama = P.newPet(T); delete lama.bersih; delete lama.xp
-const baca = P.parse(JSON.stringify(lama)); assert.equal(baca.bersih, 80); assert.equal(baca.xp, 0)
+const lama = { kenyang: 50, senang: 50, energi: 50, tidur: false, lahir: T, update: T, elus: 0, xp: 130, bersih: 40 }
+const m = P.parse(JSON.stringify(lama))
+assert.equal(P.isEgg(m), false); assert.equal(m.aksesori, 'pita'); assert.equal(m.warna, 'putih'); assert.equal(m.xp, 130)
 console.log('semua tes logika lulus')

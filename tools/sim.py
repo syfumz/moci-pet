@@ -1,0 +1,182 @@
+# Simulasi: menjalankan template, CSS, dan script asli dari index.ux di browser,
+# mengeklik setiap alur, lalu membuat docs/preview.png. Bukan emulator Vela.
+import json, pathlib, re, tempfile, datetime
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+RADIUS = {'redmi-watch6': 100, 'xiaomi-band11': 106}
+
+RUNTIME = r'''
+window.NOW = %(now)d; Date.now = () => window.NOW
+const STORE = {}, LOG = { vibrate: [], exit: 0 }
+const storage = { get(o) { o.success(STORE[o.key] || '') }, set(o) { STORE[o.key] = o.value } }
+const vibrator = { vibrate(o) { LOG.vibrate.push(o.mode) } }
+const app = { terminate() { LOG.exit++ } }
+let TIMER = null
+window.setInterval = (fn) => { TIMER = fn; return 1 }
+window.clearInterval = () => { TIMER = null }
+%(logic)s
+%(script)s
+const vm = Object.assign({}, PAGE.private, PAGE)
+const TPL = %(template)s
+const SRC = %(src)s
+function fill(t) { return t.replace(/\{\{(\w+)\}\}/g, (_, k) => { if (!(k in vm)) throw new Error('data tidak ada: ' + k); return vm[k] }) }
+function node(n) {
+  if (n.nodeType === 3) return document.createTextNode(fill(n.nodeValue.trim()))
+  if (n.nodeType !== 1) return null
+  const tag = n.nodeName.toLowerCase()
+  if (n.hasAttribute('if') && fill(n.getAttribute('if')) !== 'true') return null
+  const el = document.createElement(tag === 'image' ? 'img' : 'div')
+  el.dataset.tag = tag
+  for (const a of n.attributes) {
+    if (a.name === 'if') continue
+    const v = fill(a.value)
+    if (a.name === 'src') el.src = SRC + v
+    else if (a.name === 'onclick') { if (typeof vm[v] !== 'function') throw new Error('fungsi tidak ada: ' + v); el.dataset.click = v; el.onclick = (e) => { e.stopPropagation(); vm[v](); paint() } }
+    else if (a.name === 'show') { if (v !== 'true') el.style.display = 'none' }
+    else if (a.name !== 'onswipe') el.setAttribute(a.name, v)
+  }
+  for (const c of n.childNodes) { const x = node(c); if (x) el.appendChild(x) }
+  return el
+}
+function paint() {
+  const doc = new DOMParser().parseFromString(TPL, 'text/xml')
+  if (doc.querySelector('parsererror')) throw new Error(doc.querySelector('parsererror').textContent)
+  document.getElementById('shell').replaceChildren(node(doc.documentElement))
+}
+window.frames_ = (n) => { for (let i = 0; i < n; i++) if (TIMER) TIMER(); paint() }
+vm.onShow(); paint()
+'''
+
+CSS = '''body{margin:0;background:#000;font-family:sans-serif}
+#shell{overflow:hidden}
+#shell div{display:flex;box-sizing:border-box;flex-shrink:0;line-height:1.2}
+#shell [data-tag=text]{display:block}
+#shell [data-tag=stack]{display:grid}#shell [data-tag=stack]>*{grid-area:1/1}
+#shell img{flex-shrink:0;display:block}'''
+
+def document(dev, now):
+    src = ROOT / dev / 'src'
+    ux = (src / 'pages/index/index.ux').read_text(encoding='utf-8')
+    tpl = re.search(r'<template>(.*)</template>', ux, re.S)[1].strip()
+    script = re.search(r'<script>(.*)</script>', ux, re.S)[1]
+    style = re.search(r'<style>(.*)</style>', ux, re.S)[1]
+    script = re.sub(r'import .*?from [^\n]+\n', '', script, flags=re.S).replace('export default', 'const PAGE =', 1).strip()
+    logic = re.sub(r'^export ', '', (src / 'common/pet.js').read_text(encoding='utf-8'), flags=re.M)
+    js = RUNTIME % dict(now=now, logic=logic, script=script, template=json.dumps(tpl), src=json.dumps(src.as_uri()))
+    return f'<!doctype html><meta charset="utf-8"><style>{CSS}\n{style}</style><div id="shell"></div><script>{js}</script>'
+
+def shot(page, dev):
+    w, h = page.evaluate('[...document.querySelector(".page").getClientRects()].map(r=>[r.width,r.height])[0]')
+    page.evaluate('Promise.all([...document.images].map(i=>i.decode().catch(()=>{throw new Error("gambar hilang: "+i.src)})))')
+    # tidak boleh ada bagian layar yang melewati tinggi perangkat
+    bawah = page.evaluate('Math.max(...[...document.querySelectorAll(".layar > *")].map(e=>e.getBoundingClientRect().bottom))')
+    assert bawah <= h, f'{dev}: isi layar setinggi {bawah}, layar hanya {h}'
+    # semua tombol (lingkaran) harus utuh di dalam bentuk layar, dan judul satu baris
+    potong = page.evaluate('''([W, H, R]) => [...document.querySelectorAll("img.kecil, img.ikon")].filter(e => e.offsetParent).filter(e => {
+        const b = e.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, r = b.width / 2
+        const cx = Math.min(Math.max(x, R), W - R), cy = Math.min(Math.max(y, R), H - R)
+        return Math.hypot(x - cx, y - cy) + r > R + 1 && (x !== cx || y !== cy)
+    }).map(e => e.src.split("/").pop())''', [w, h, RADIUS[dev]])
+    assert not potong, f'{dev}: tombol terpotong: {potong}'
+    bungkus = page.evaluate('[...document.querySelectorAll(".judul, .pesan, .nama, .info, .label")].filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)')
+    assert not bungkus, f'{dev}: teks tidak muat: {bungkus}'
+    png = page.screenshot(clip={'x': 0, 'y': 0, 'width': w, 'height': h})
+    import base64
+    return (f'<img style="width:{int(w)}px;height:{int(h)}px;border-radius:{RADIUS[dev]}px;box-shadow:0 0 0 8px #444" '
+            f'src="data:image/png;base64,{base64.b64encode(png).decode()}">')
+
+def flow(browser, dev):
+    now = int(datetime.datetime(2026, 1, 10, 10).timestamp() * 1000)
+    tmp = pathlib.Path(tempfile.mkdtemp()) / 'sim.html'
+    tmp.write_text(document(dev, now), encoding='utf-8')
+    page = browser.new_page(viewport={'width': 600, 'height': 600})
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(tmp.as_uri())
+    ev = page.evaluate
+    click = lambda fn: page.click(f'[data-click={fn}]')
+    saved = lambda: json.loads(ev('STORE.moci_v1'))
+    shots = {}
+
+    # telur menetas setelah 3 ketukan
+    shots['telur'] = shot(page, dev)
+    assert ev('!document.querySelector("[data-click=onFeed]")')
+    for _ in range(3):
+        click('onPat')
+    assert saved()['ketuk'] == 3 and ev('LOG.vibrate.at(-1)') == 'long'
+    ev('frames_(8)')
+
+    # rawat
+    ev('vm.pet.kenyang = 40; vm.pet.bersih = 50; paint()')
+    click('onFeed')
+    assert saved()['kenyang'] == 65 and '_makan' in ev('vm.badan')
+    shots['makan'] = shot(page, dev)
+    ev('frames_(8)')
+    click('onBath')
+    assert saved()['bersih'] == 100 and '_mandi' in ev('vm.badan')
+    shots['mandi'] = shot(page, dev)
+    ev('frames_(8)')
+
+    # game 3 ronde
+    click('onPlay')
+    assert ev('!document.querySelector("[data-click=onFeed]")')
+    shots['game'] = shot(page, dev)
+    for k in range(3):
+        click('onKiri' if k % 2 else 'onKanan')
+    assert ev('vm.pesan').startswith('Benar ') or 'XP' in ev('vm.pesan') or 'level' in ev('vm.pesan')
+    assert saved()['misiMain'] == 1
+    ev('frames_(8)')
+
+    # misi
+    click('onMisi')
+    assert 'Makan  1/2' == ev('vm.misiMakan')
+    shots['misi'] = shot(page, dev)
+    click('onBack')
+
+    # lemari: yang terkunci hanya bisa diintip
+    ev('vm.pet.xp = 40; paint()')
+    click('onLemari')
+    for _ in range(3):
+        click('onAksKanan')
+    assert saved()['aksesori'] == 'pita' and 'terbuka di Lv 5' in ev('vm.kunci')
+    ev('vm.pet.xp = 200')
+    click('onAksKanan'); click('onAksKanan')
+    click('onWarnaKanan')
+    assert saved()['aksesori'] == 'mahkota' and saved()['warna'] == 'sakura'
+    shots['lemari'] = shot(page, dev)
+    ev('vm.onSwipe({direction: "right"}); paint()')
+    assert ev('vm.layar') == 'rumah' and ev('LOG.exit') == 0
+
+    # tidur, lalu butuh mandi
+    ev('frames_(8); vm.pet.energi = 30; paint()')
+    click('onSleep')
+    ev('frames_(8)')
+    assert '_tidur' in ev('vm.badan') and 'malam' in ev('vm.latar')
+    shots['tidur'] = shot(page, dev)
+    click('onSleep')
+    ev('vm.pet.bersih = 10; vm.pet.energi = 80; vm.pet.xp = 70; vm.pet.warna = "putih"; vm.pet.aksesori = "topi"; window.NOW += 8 * 3600000; vm.pet.update = window.NOW; frames_(8)')
+    assert '_kotor' in ev('vm.badan')
+    shots['butuh'] = shot(page, dev)
+    ev('vm.onSwipe({direction: "right"})')
+    assert ev('LOG.exit') == 1
+    assert not errors, errors
+    page.close()
+    print(f'{dev}: semua alur lulus')
+    return shots
+
+if __name__ == '__main__':
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=['--allow-file-access-from-files'])
+        rows = []
+        for dev in RADIUS:
+            s = flow(b, dev)
+            rows.append('<div>' + ''.join(s[k] for k in ['telur', 'makan', 'mandi', 'game']) + '</div>')
+            rows.append('<div>' + ''.join(s[k] for k in ['misi', 'lemari', 'tidur', 'butuh']) + '</div>')
+        tmp = pathlib.Path(tempfile.mkdtemp()) / 'grid.html'
+        tmp.write_text('<style>body{margin:0;background:#d9d9de}#g{display:flex;flex-direction:column;gap:24px;padding:24px;width:max-content}'
+                       '#g div{display:flex;gap:24px}</style><div id="g">' + ''.join(rows) + '</div>')
+        pg = b.new_page(viewport={'width': 1900, 'height': 2200})
+        pg.goto(tmp.as_uri())
+        pg.locator('#g').screenshot(path=str(ROOT / 'docs/preview.png'))
+        b.close()

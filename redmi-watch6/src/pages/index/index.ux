@@ -1,51 +1,94 @@
 <template>
   <div class="page" onswipe="onSwipe">
-    <text class="kepala">Lv {{level}}, {{umur}} hari</text>
-    <div class="xp"><div class="xp-isi" style="width: {{xpW}}px;"></div></div>
-    <stack class="panggung">
-      <image class="latar" src="{{latar}}"></image>
-      <div class="pet-box" onclick="onPat">
-        <image class="pet {{goyang}}" src="{{gambar}}"></image>
+    <div class="layar" if="{{rumah}}">
+      <div class="atas">
+        <image class="kecil" src="/common/kecil_misi.png" onclick="onMisi" show="{{adaMenu}}"></image>
+        <div class="judul-box">
+          <text class="judul">{{judul}}</text>
+          <div class="xp"><div class="xp-isi" style="width: {{xpW}}px;"></div></div>
+        </div>
+        <image class="kecil" src="/common/kecil_lemari.png" onclick="onLemari" show="{{adaMenu}}"></image>
       </div>
-    </stack>
-    <text class="pesan">{{pesan}}</text>
-    <div class="dock" if="{{!game}}">
-      <div class="baris">
-        <div class="sel" onclick="onFeed">
-          <image class="ikon" src="/common/btn_makan.png"></image>
-          <div class="track"><div class="isi" style="width: {{kenyangW}}px; background-color: {{kenyangC}};"></div></div>
-          <text class="label">Makan</text>
+      <stack class="panggung">
+        <image class="latar" src="{{latar}}"></image>
+        <div class="pet-box">
+          <stack class="sosok {{goyang}}" onclick="onPat">
+            <image class="pet" src="{{badan}}"></image>
+            <image class="pet" src="{{aksesori}}"></image>
+          </stack>
         </div>
-        <div class="sel" onclick="onPlay">
-          <image class="ikon" src="/common/btn_main.png"></image>
-          <div class="track"><div class="isi" style="width: {{senangW}}px; background-color: {{senangC}};"></div></div>
-          <text class="label">Main</text>
+      </stack>
+      <text class="pesan">{{pesan}}</text>
+      <div class="dock" if="{{adaTombol}}">
+        <div class="baris">
+          <div class="sel" onclick="onFeed">
+            <image class="ikon {{hopMakan}}" src="/common/btn_makan.png"></image>
+            <div class="track"><div class="isi" style="width: {{kenyangW}}px; background-color: {{kenyangC}};"></div></div>
+            <text class="label">Makan</text>
+          </div>
+          <div class="sel" onclick="onPlay">
+            <image class="ikon {{hopMain}}" src="/common/btn_main.png"></image>
+            <div class="track"><div class="isi" style="width: {{senangW}}px; background-color: {{senangC}};"></div></div>
+            <text class="label">Main</text>
+          </div>
+          <div class="sel" onclick="onBath">
+            <image class="ikon {{hopMandi}}" src="/common/btn_mandi.png"></image>
+            <div class="track"><div class="isi" style="width: {{bersihW}}px; background-color: {{bersihC}};"></div></div>
+            <text class="label">Mandi</text>
+          </div>
+          <div class="sel" onclick="onSleep">
+            <image class="ikon {{hopTidur}}" src="{{ikonTidur}}"></image>
+            <div class="track"><div class="isi" style="width: {{energiW}}px; background-color: {{energiC}};"></div></div>
+            <text class="label">{{labelTidur}}</text>
+          </div>
         </div>
-        <div class="sel" onclick="onBath">
-          <image class="ikon" src="/common/btn_mandi.png"></image>
-          <div class="track"><div class="isi" style="width: {{bersihW}}px; background-color: {{bersihC}};"></div></div>
-          <text class="label">Mandi</text>
-        </div>
-        <div class="sel" onclick="onSleep">
-          <image class="ikon" src="{{ikonTidur}}"></image>
-          <div class="track"><div class="isi" style="width: {{energiW}}px; background-color: {{energiC}};"></div></div>
-          <text class="label">{{labelTidur}}</text>
+      </div>
+      <div class="dock" if="{{adaGame}}">
+        <div class="baris">
+          <div class="sel" onclick="onKiri">
+            <image class="ikon" src="/common/btn_kiri.png"></image>
+            <div class="kosong"></div>
+            <text class="label">Kiri</text>
+          </div>
+          <div class="sel" onclick="onKanan">
+            <image class="ikon" src="/common/btn_kanan.png"></image>
+            <div class="kosong"></div>
+            <text class="label">Kanan</text>
+          </div>
         </div>
       </div>
     </div>
-    <div class="dock" if="{{game}}">
-      <div class="baris">
-        <div class="sel" onclick="onKiri">
-          <image class="ikon" src="/common/btn_kiri.png"></image>
-          <div class="kosong"></div>
-          <text class="label">Kiri</text>
-        </div>
-        <div class="sel" onclick="onKanan">
-          <image class="ikon" src="/common/btn_kanan.png"></image>
-          <div class="kosong"></div>
-          <text class="label">Kanan</text>
-        </div>
+    <div class="layar" if="{{diMisi}}">
+      <text class="kepala">Misi hari ini</text>
+      <text class="info">{{misiMakan}}</text>
+      <text class="info">{{misiMain}}</text>
+      <text class="info">{{misiMandi}}</text>
+      <text class="hadiah">{{misiHadiah}}</text>
+      <text class="info redup">{{infoKenyang}}</text>
+      <text class="info redup">{{infoSenang}}</text>
+      <text class="info redup">{{infoBersih}}</text>
+      <text class="info redup">{{infoEnergi}}</text>
+      <text class="info redup">{{infoUmur}}</text>
+      <image class="kecil kembali" src="/common/kecil_kembali.png" onclick="onBack"></image>
+    </div>
+    <div class="layar" if="{{diLemari}}">
+      <text class="kepala lemari">Lemari</text>
+      <stack class="coba">
+        <image class="coba-img" src="{{cobaBadan}}"></image>
+        <image class="coba-img" src="{{cobaAksesori}}"></image>
+      </stack>
+      <text class="hadiah">{{kunci}}</text>
+      <div class="pilih">
+        <image class="kecil" src="/common/kecil_kiri.png" onclick="onAksKiri"></image>
+        <text class="nama">{{namaAksesori}}</text>
+        <image class="kecil" src="/common/kecil_kanan.png" onclick="onAksKanan"></image>
       </div>
+      <div class="pilih">
+        <image class="kecil" src="/common/kecil_kiri.png" onclick="onWarnaKiri"></image>
+        <text class="nama">{{namaWarna}}</text>
+        <image class="kecil" src="/common/kecil_kanan.png" onclick="onWarnaKanan"></image>
+      </div>
+      <image class="kecil kembali" src="/common/kecil_kembali.png" onclick="onBack"></image>
     </div>
   </div>
 </template>
@@ -54,7 +97,10 @@
 import storage from '@system.storage'
 import vibrator from '@system.vibrator'
 import app from '@system.app'
-import { SAVE_KEY, newPet, tick, feed, bath, canPlay, play, toggleSleep, pat, mood, ageDays, level, accessory, xpProgress, parse } from '../../common/pet.js'
+import {
+  SAVE_KEY, RONDE, HADIAH_MISI, TARGET_MISI, AKSESORI, WARNA, newPet, isEgg, tick, crack, feed, bath,
+  canPlay, play, toggleSleep, pat, mood, ageDays, level, xpProgress, stage, unlocked, equip, resetMission, parse
+} from '../../common/pet.js'
 
 const BAR_WIDTH = 56
 const XP_WIDTH = 120
@@ -62,28 +108,36 @@ const KATA = {
   biasa: 'Halo!', senang: 'Aku senang!', lapar: 'Aku lapar...',
   ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...', kotor: 'Mandiin aku'
 }
+const BUTUH = { lapar: 'hopMakan', kotor: 'hopMandi', ngantuk: 'hopTidur', sedih: 'hopMain' }
+
+function langit(pet, now) {
+  const jam = new Date(now).getHours()
+  if (pet.tidur || jam >= 19 || jam < 6) return 'malam'
+  return jam >= 16 ? 'sore' : 'siang'
+}
 
 export default {
   private: {
-    gambar: '/common/biasa_polos.png',
-    game: false,
-    level: 1,
-    xpW: 0,
-    latar: '/common/siang.png',
-    ikonTidur: '/common/btn_tidur.png',
-    goyang: '',
-    pesan: 'Memuat...',
-    umur: 0,
-    labelTidur: 'Tidur',
-    kenyangW: 0, kenyangC: '#3ccf7a',
-    senangW: 0, senangC: '#3ccf7a',
-    energiW: 0, energiC: '#3ccf7a',
-    bersihW: 0, bersihC: '#3ccf7a'
+    rumah: true, diMisi: false, diLemari: false,
+    adaMenu: false, adaTombol: false, adaGame: false,
+    judul: 'Moci', xpW: 0, latar: '/common/siang.png',
+    badan: '/common/telur0.png', aksesori: '/common/a_bayi_polos.png', goyang: '', pesan: 'Memuat...',
+    ikonTidur: '/common/btn_tidur.png', labelTidur: 'Tidur',
+    kenyangW: 0, kenyangC: '#3ccf7a', senangW: 0, senangC: '#3ccf7a',
+    energiW: 0, energiC: '#3ccf7a', bersihW: 0, bersihC: '#3ccf7a',
+    hopMakan: '', hopMain: '', hopMandi: '', hopTidur: '',
+    misiMakan: '', misiMain: '', misiMandi: '', misiHadiah: '',
+    infoKenyang: '', infoSenang: '', infoBersih: '', infoEnergi: '', infoUmur: '',
+    cobaBadan: '/common/telur0.png', cobaAksesori: '/common/a_bayi_polos.png',
+    namaAksesori: '', namaWarna: '', kunci: ''
   },
 
   onShow() {
     this.frame = 0
     this.tahan = 0
+    this.aksi = ''
+    this.game = false
+    this.layar = 'rumah'
     this.visible = true
     if (this.pet) this.start()
     else this.load()
@@ -124,7 +178,7 @@ export default {
   start() {
     this.stop()
     this.render()
-    this.timer = setInterval(() => this.animate(), 700)
+    this.timer = setInterval(() => this.animate(), 500)
   },
 
   stop() {
@@ -140,22 +194,54 @@ export default {
   },
 
   render() {
+    if (!this.pet) return
+    this.rumah = this.layar === 'rumah'
+    this.diMisi = this.layar === 'misi'
+    this.diLemari = this.layar === 'lemari'
+    if (this.layar === 'misi') this.renderMisi()
+    else if (this.layar === 'lemari') this.renderLemari()
+    else this.renderRumah()
+  },
+
+  wajah(m) {
+    const f = this.frame
+    if (this.aksi === 'makan' || this.aksi === 'mandi') return this.aksi + (f % 2 ? '2' : '1')
+    if (this.aksi) return this.aksi
+    if (m === 'biasa') return f % 9 === 4 ? 'kedip' : (f % 14 >= 11 ? 'lirik' : 'biasa')
+    if (m === 'senang') return f % 16 >= 12 ? 'senang' : (f % 9 === 4 ? 'kedip' : 'biasa')
+    return m
+  },
+
+  renderRumah() {
     const pet = this.pet
-    if (!pet) return
     const now = Date.now()
     tick(pet, now)
+    this.latar = '/common/' + langit(pet, now) + '.png'
+    if (isEgg(pet)) {
+      this.adaMenu = false
+      this.adaTombol = false
+      this.adaGame = false
+      this.judul = 'Telur Moci'
+      this.xpW = 0
+      this.badan = '/common/telur' + pet.ketuk + '.png'
+      this.aksesori = '/common/a_bayi_polos.png'
+      this.goyang = this.frame % 6 === 1 ? 'kiri' : (this.frame % 6 === 3 ? 'kanan' : '')
+      if (!this.tahan) this.pesan = 'Ketuk telurnya!'
+      return
+    }
     const m = mood(pet)
-    const kedip = m === 'biasa' && this.frame % 6 === 5
-    const wajah = this.aksi || (kedip ? 'kedip' : m)
-    this.gambar = '/common/' + wajah + '_' + accessory(pet) + '.png'
-    this.level = level(pet)
+    const tahap = stage(pet)
+    this.adaMenu = !this.game
+    this.adaTombol = !this.game
+    this.adaGame = this.game
+    this.judul = 'Lv ' + level(pet) + ' ' + tahap.nama
     this.xpW = Math.round(XP_WIDTH * xpProgress(pet))
-    this.latar = pet.tidur ? '/common/malam.png' : '/common/siang.png'
-    this.ikonTidur = pet.tidur ? '/common/btn_bangun.png' : '/common/btn_tidur.png'
+    this.badan = '/common/p_' + tahap.id + '_' + pet.warna + '_' + this.wajah(this.game ? 'biasa' : m) + '.png'
+    this.aksesori = '/common/a_' + tahap.id + '_' + pet.aksesori + '.png'
     this.goyang = m !== 'tidur' && this.frame % 2 === 1 ? 'turun' : ''
-    if (this.game) this.pesan = 'Daunnya di mana?'
+    if (this.game) this.pesan = this.hasilRonde + 'Ronde ' + this.ronde + '/' + RONDE
     else if (!this.tahan) this.pesan = KATA[m]
-    this.umur = ageDays(pet, now)
+    this.ikonTidur = pet.tidur ? '/common/btn_bangun.png' : '/common/btn_tidur.png'
     this.labelTidur = pet.tidur ? 'Bangun' : 'Tidur'
     const keys = ['kenyang', 'senang', 'energi', 'bersih']
     for (let i = 0; i < keys.length; i++) {
@@ -163,15 +249,53 @@ export default {
       this[keys[i] + 'W'] = Math.round(BAR_WIDTH * v / 100)
       this[keys[i] + 'C'] = v < 30 ? '#ff5a5f' : v < 60 ? '#ffc43d' : '#3ccf7a'
     }
+    // tombol yang dibutuhkan ikut melompat
+    this.hopMakan = ''
+    this.hopMain = ''
+    this.hopMandi = ''
+    this.hopTidur = ''
+    if (BUTUH[m] && this.frame % 2 === 0) this[BUTUH[m]] = 'loncat'
+  },
+
+  renderMisi() {
+    const pet = this.pet
+    const now = Date.now()
+    tick(pet, now)
+    resetMission(pet, now)
+    const teks = (nama, n, t) => nama + '  ' + Math.min(n, t) + '/' + t
+    this.misiMakan = teks('Makan', pet.misiMakan, TARGET_MISI.makan)
+    this.misiMain = teks('Main', pet.misiMain, TARGET_MISI.main)
+    this.misiMandi = teks('Mandi', pet.misiMandi, TARGET_MISI.mandi)
+    this.misiHadiah = pet.misiKlaim ? 'Selesai! Sampai besok' : 'Hadiah +' + HADIAH_MISI + ' XP'
+    this.infoKenyang = 'Kenyang ' + Math.round(pet.kenyang) + '%'
+    this.infoSenang = 'Senang ' + Math.round(pet.senang) + '%'
+    this.infoBersih = 'Bersih ' + Math.round(pet.bersih) + '%'
+    this.infoEnergi = 'Energi ' + Math.round(pet.energi) + '%'
+    this.infoUmur = 'Umur ' + ageDays(pet, now) + ' hari'
+  },
+
+  renderLemari() {
+    const pet = this.pet
+    const tahap = stage(pet).id
+    const aks = AKSESORI[this.iAks]
+    const warna = WARNA[this.iWarna]
+    // yang masih terkunci tetap bisa diintip
+    this.cobaBadan = '/common/p_' + tahap + '_' + warna.id + '_' + (this.frame % 9 === 4 ? 'kedip' : 'biasa') + '.png'
+    this.cobaAksesori = '/common/a_' + tahap + '_' + aks.id + '.png'
+    this.namaAksesori = aks.nama
+    this.namaWarna = warna.nama
+    if (!unlocked(pet, aks)) this.kunci = aks.nama + ' terbuka di Lv ' + aks.lv
+    else if (!unlocked(pet, warna)) this.kunci = warna.nama + ' terbuka di Lv ' + warna.lv
+    else this.kunci = 'Dipakai'
   },
 
   act(fn, wajah) {
     if (!this.pet) return
     const hasil = fn(this.pet, Date.now())
     this.pesan = hasil.pesan
-    this.tahan = 3
+    this.tahan = 6
     this.aksi = hasil.ok && wajah ? wajah : ''
-    if (hasil.ok) vibrator.vibrate({ mode: 'short' })
+    if (hasil.ok) vibrator.vibrate({ mode: hasil.istimewa || hasil.menetas ? 'long' : 'short' })
     this.render()
     this.save()
   },
@@ -179,7 +303,12 @@ export default {
   onFeed() { this.act(feed, 'makan') },
   onBath() { this.act(bath, 'mandi') },
   onSleep() { this.act(toggleSleep) },
-  onPat() { if (!this.game) this.act(pat) },
+
+  onPat() {
+    if (!this.pet || this.game) return
+    if (isEgg(this.pet)) this.act(crack)
+    else this.act(pat, this.pet.tidur ? '' : 'senang')
+  },
 
   onPlay() {
     if (!this.pet) return
@@ -190,22 +319,77 @@ export default {
     }
     this.aksi = ''
     this.game = true
+    this.ronde = 1
+    this.benar = 0
+    this.hasilRonde = 'Pilih! '
     this.render()
   },
 
   tebak(pilihan) {
     if (!this.game) return
-    this.game = false
     const daun = Math.random() < 0.5 ? 'kiri' : 'kanan'
-    const menang = pilihan === daun
-    this.act((pet, now) => play(pet, now, menang), menang ? 'senang' : 'sedih')
+    const kena = pilihan === daun
+    if (kena) this.benar += 1
+    vibrator.vibrate({ mode: 'short' })
+    if (this.ronde < RONDE) {
+      this.ronde += 1
+      this.hasilRonde = kena ? 'Benar! ' : 'Salah. '
+      this.render()
+      return
+    }
+    this.game = false
+    const benar = this.benar
+    this.act((pet, now) => play(pet, now, benar), benar >= 2 ? 'senang' : 'biasa')
   },
 
   onKiri() { this.tebak('kiri') },
   onKanan() { this.tebak('kanan') },
 
+  buka(layar) {
+    if (!this.pet || isEgg(this.pet) || this.game) return
+    this.layar = layar
+    this.render()
+  },
+
+  onMisi() { this.buka('misi') },
+
+  onLemari() {
+    if (!this.pet) return
+    this.iAks = AKSESORI.map((x) => x.id).indexOf(this.pet.aksesori)
+    this.iWarna = WARNA.map((x) => x.id).indexOf(this.pet.warna)
+    this.buka('lemari')
+  },
+
+  onBack() {
+    this.layar = 'rumah'
+    this.tahan = 0
+    this.aksi = ''
+    this.render()
+    this.save()
+  },
+
+  geser(jenis, arah) {
+    const daftar = jenis === 'warna' ? WARNA : AKSESORI
+    const kunci = jenis === 'warna' ? 'iWarna' : 'iAks'
+    this[kunci] = (this[kunci] + arah + daftar.length) % daftar.length
+    if (equip(this.pet, jenis, daftar[this[kunci]].id)) this.save()
+    this.render()
+  },
+
+  onAksKiri() { this.geser('aksesori', -1) },
+  onAksKanan() { this.geser('aksesori', 1) },
+  onWarnaKiri() { this.geser('warna', -1) },
+  onWarnaKanan() { this.geser('warna', 1) },
+
   onSwipe(e) {
-    if (e.direction === 'right') {
+    if (e.direction !== 'right') return
+    if (this.layar !== 'rumah') {
+      this.onBack()
+    } else if (this.game) {
+      this.game = false
+      this.tahan = 0
+      this.render()
+    } else {
       this.save()
       app.terminate()
     }
@@ -214,22 +398,40 @@ export default {
 </script>
 
 <style>
-.page { width: 432px; height: 514px; flex-direction: column; align-items: center; background-color: #000000; }
-.kepala { margin-top: 16px; font-size: 24px; height: 32px; color: #ffffff; }
-.xp { width: 120px; height: 6px; margin-top: 2px; border-radius: 3px; background-color: #2b2840; }
+.page { width: 432px; height: 514px; background-color: #000000; }
+.layar { width: 432px; height: 514px; flex-direction: column; align-items: center; }
+.atas { width: 432px; height: 46px; margin-top: 10px; justify-content: center; align-items: center; }
+.kecil { width: 46px; height: 46px; }
+.judul-box { width: 200px; flex-direction: column; align-items: center; }
+.judul { width: 200px; text-align: center; font-size: 24px; height: 32px; color: #ffffff; }
+.xp { width: 120px; height: 6px; border-radius: 3px; background-color: #2b2840; }
 .xp-isi { height: 6px; border-radius: 3px; background-color: #b9a6ff; }
-.panggung { width: 392px; height: 270px; margin-top: 8px; }
-.latar { width: 392px; height: 270px; }
-.pet-box { width: 392px; height: 270px; flex-direction: column; align-items: center; }
-.pet { width: 228px; height: 228px; margin-top: 34px; }
-.turun { margin-top: 39px; }
-.pesan { width: 432px; margin-top: 4px; text-align: center; font-size: 24px; height: 32px; color: #ffd76a; }
-.dock { width: 432px; height: 110px; margin-top: 10px; flex-direction: column; }
-.baris { width: 432px; height: 110px; margin-bottom: 0px; justify-content: center; }
-.sel { width: 96px; height: 110px; flex-direction: column; align-items: center; }
-.ikon { width: 72px; height: 72px; }
+.panggung { width: 392px; height: 266px; margin-top: 6px; }
+.latar { width: 392px; height: 266px; }
+.pet-box { width: 392px; height: 266px; flex-direction: column; align-items: center; }
+.sosok { width: 236px; height: 236px; margin-top: 24px; }
+.turun { margin-top: 29px; }
+.kiri { margin-left: -10px; }
+.kanan { margin-left: 10px; }
+.pet { width: 236px; height: 236px; }
+.pesan { width: 432px; margin-top: 4px; text-align: center; font-size: 22px; height: 30px; color: #ffd76a; }
+.dock { width: 432px; height: 116px; flex-direction: column; }
+.baris { width: 432px; height: 114px; justify-content: center; }
+.sel { width: 96px; height: 114px; flex-direction: column; align-items: center; }
+.ikon { width: 70px; height: 70px; margin-top: 6px; }
+.loncat { margin-top: 0px; }
 .track { width: 56px; height: 8px; margin-top: 4px; border-radius: 4px; background-color: #2b2b36; }
 .isi { height: 8px; border-radius: 4px; }
 .kosong { width: 56px; height: 8px; margin-top: 4px; }
 .label { width: 96px; margin-top: 2px; text-align: center; font-size: 18px; height: 24px; color: #c9c9d6; }
+.kepala { width: 432px; margin-top: 34px; text-align: center; font-size: 24px; height: 34px; color: #ffffff; }
+.lemari { margin-top: 20px; }
+.info { width: 432px; text-align: center; font-size: 22px; height: 30px; color: #ffffff; }
+.redup { color: #9a9ab0; }
+.hadiah { width: 432px; text-align: center; font-size: 18px; height: 30px; color: #ffd76a; }
+.coba { width: 208px; height: 208px; }
+.coba-img { width: 208px; height: 208px; }
+.pilih { width: 432px; height: 58px; justify-content: center; align-items: center; }
+.nama { width: 170px; text-align: center; font-size: 22px; color: #ffffff; }
+.kembali { margin-top: 8px; }
 </style>
