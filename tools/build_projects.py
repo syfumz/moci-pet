@@ -6,18 +6,28 @@ import art
 OUT = os.path.join(HERE, '..')
 
 DEVICES = {
-    'redmi-watch6': dict(W=432, H=514, pet=188, top=14, title=32, sub=22, msg=26, barW=240, barH=14, label=22, labelW=110, row=30),
-    'xiaomi-band11': dict(W=212, H=520, pet=140, top=36, title=28, sub=18, msg=22, barW=100, barH=12, label=18, labelW=78, row=30),
+    'redmi-watch6': dict(W=432, H=514, pet=188, top=14, title=32, sub=22, msg=26, barW=240, barH=14, label=22, labelW=110, row=26),
+    'xiaomi-band11': dict(W=212, H=520, pet=140, top=36, title=28, sub=18, msg=22, barW=100, barH=12, label=18, labelW=78, row=26),
 }
 
 def buttons(name):
     def b(cls, fn, text):
         return f'<div class="btn {cls}" onclick="{fn}"><text class="btn-text">{text}</text></div>'
+    def row(cls, items):
+        inner = ''.join(f'\n        {i}' for i in items)
+        return f'      <div class="{cls}">{inner}\n      </div>'
     feed, play = b('makan', 'onFeed', 'Makan'), b('main', 'onPlay', 'Main')
-    sleep = b('tidur', 'onSleep', '{{tombolTidur}}')
+    bath, sleep = b('mandi', 'onBath', 'Mandi'), b('tidur', 'onSleep', '{{tombolTidur}}')
+    kiri, kanan = b('main', 'onKiri', 'Kiri'), b('mandi', 'onKanan', 'Kanan')
     if name == 'redmi-watch6':
-        return f'    <div class="baris">\n      {feed}\n      {play}\n      {sleep}\n    </div>'
-    return f'    <div class="baris">\n      {feed}\n      {play}\n    </div>\n    <div class="baris kedua">\n      {sleep}\n    </div>'
+        normal = [row('baris', [feed, play, bath, sleep])]
+        game = [row('baris', [kiri, kanan])]
+    else:
+        normal = [row('baris', [feed, play]), row('baris kedua', [bath, sleep])]
+        game = [row('baris', [kiri, kanan])]
+    def block(cond, rows):
+        return f'    <div class="tombol" if="{{{{{cond}}}}}">\n' + '\n'.join(rows) + '\n    </div>'
+    return block('!game', normal) + '\n' + block('game', game)
 
 def bar(label, key):
     return f'''    <div class="stat">
@@ -27,15 +37,16 @@ def bar(label, key):
 
 def css(name, c):
     if name == 'redmi-watch6':
-        btn = '''.baris { width: 432px; height: 64px; margin-top: 12px; justify-content: center; }
-.btn { width: 112px; height: 64px; margin-left: 5px; margin-right: 5px; border-radius: 32px; justify-content: center; align-items: center; }
-.btn-text { font-size: 26px; color: #ffffff; }'''
-    else:
-        btn = '''.baris { width: 212px; height: 54px; margin-top: 10px; justify-content: center; }
-.kedua { margin-top: 8px; height: 50px; }
-.btn { width: 82px; height: 54px; margin-left: 4px; margin-right: 4px; border-radius: 27px; justify-content: center; align-items: center; }
-.tidur { width: 120px; height: 50px; }
+        btn = '''.tombol { width: 432px; flex-direction: column; }
+.baris { width: 432px; height: 64px; margin-top: 12px; justify-content: center; }
+.btn { width: 88px; height: 64px; margin-left: 4px; margin-right: 4px; border-radius: 32px; justify-content: center; align-items: center; }
 .btn-text { font-size: 22px; color: #ffffff; }'''
+    else:
+        btn = '''.tombol { width: 212px; flex-direction: column; }
+.baris { width: 212px; height: 48px; margin-top: 8px; justify-content: center; }
+.kedua { margin-top: 6px; }
+.btn { width: 76px; height: 48px; margin-left: 4px; margin-right: 4px; border-radius: 24px; justify-content: center; align-items: center; }
+.btn-text { font-size: 20px; color: #ffffff; }'''
     return f'''.page {{ width: {c['W']}px; height: {c['H']}px; flex-direction: column; align-items: center; background-color: #000000; }}
 .judul {{ margin-top: {c['top']}px; font-size: {c['title']}px; height: {c['title']+8}px; color: #ffffff; }}
 .umur {{ font-size: {c['sub']}px; height: {c['sub']+8}px; color: #9a9aa8; }}
@@ -50,12 +61,13 @@ def css(name, c):
 {btn}
 .makan {{ background-color: #c2571a; }}
 .main {{ background-color: #1f7a4d; }}
+.mandi {{ background-color: #1d6fa8; }}
 .tidur {{ background-color: #4b46a8; }}'''
 
 PAGE = '''<template>
   <div class="page" onswipe="onSwipe">
     <text class="judul">Moci</text>
-    <text class="umur">Umur {{umur}} hari</text>
+    <text class="umur">Lv {{level}} - {{umur}} hari</text>
     <div class="pet-box" onclick="onPat">
       <image class="pet {{goyang}}" src="{{gambar}}"></image>
     </div>
@@ -69,24 +81,27 @@ __BUTTONS__
 import storage from '@system.storage'
 import vibrator from '@system.vibrator'
 import app from '@system.app'
-import { SAVE_KEY, newPet, tick, feed, play, toggleSleep, pat, mood, ageDays, parse } from '../../common/pet.js'
+import { SAVE_KEY, newPet, tick, feed, bath, canPlay, play, toggleSleep, pat, mood, ageDays, level, accessory, parse } from '../../common/pet.js'
 
 const BAR_WIDTH = __BARW__
 const KATA = {
   biasa: 'Halo!', senang: 'Aku senang!', lapar: 'Aku lapar...',
-  ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...'
+  ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...', kotor: 'Mandiin aku'
 }
 
 export default {
   private: {
-    gambar: '/common/biasa.png',
+    gambar: '/common/biasa_polos.png',
+    game: false,
+    level: 1,
     goyang: '',
     pesan: 'Memuat...',
     umur: 0,
     tombolTidur: 'Tidur',
     kenyangW: 0, kenyangC: '#3ccf7a',
     senangW: 0, senangC: '#3ccf7a',
-    energiW: 0, energiC: '#3ccf7a'
+    energiW: 0, energiC: '#3ccf7a',
+    bersihW: 0, bersihC: '#3ccf7a'
   },
 
   onShow() {
@@ -143,6 +158,7 @@ export default {
   animate() {
     this.frame += 1
     if (this.tahan > 0) this.tahan -= 1
+    if (!this.tahan) this.aksi = ''
     this.render()
   },
 
@@ -153,12 +169,15 @@ export default {
     tick(pet, now)
     const m = mood(pet)
     const kedip = m === 'biasa' && this.frame % 6 === 5
-    this.gambar = '/common/' + (kedip ? 'kedip' : m) + '.png'
+    const wajah = this.aksi || (kedip ? 'kedip' : m)
+    this.gambar = '/common/' + wajah + '_' + accessory(pet) + '.png'
+    this.level = level(pet)
     this.goyang = m !== 'tidur' && this.frame % 2 === 1 ? 'turun' : ''
-    if (!this.tahan) this.pesan = KATA[m]
+    if (this.game) this.pesan = 'Daunnya di mana?'
+    else if (!this.tahan) this.pesan = KATA[m]
     this.umur = ageDays(pet, now)
     this.tombolTidur = pet.tidur ? 'Bangun' : 'Tidur'
-    const keys = ['kenyang', 'senang', 'energi']
+    const keys = ['kenyang', 'senang', 'energi', 'bersih']
     for (let i = 0; i < keys.length; i++) {
       const v = pet[keys[i]]
       this[keys[i] + 'W'] = Math.round(BAR_WIDTH * v / 100)
@@ -166,20 +185,44 @@ export default {
     }
   },
 
-  act(fn) {
+  act(fn, wajah) {
     if (!this.pet) return
     const hasil = fn(this.pet, Date.now())
     this.pesan = hasil.pesan
     this.tahan = 3
+    this.aksi = hasil.ok && wajah ? wajah : ''
     if (hasil.ok) vibrator.vibrate({ mode: 'short' })
     this.render()
     this.save()
   },
 
-  onFeed() { this.act(feed) },
-  onPlay() { this.act(play) },
+  onFeed() { this.act(feed, 'makan') },
+  onBath() { this.act(bath, 'mandi') },
   onSleep() { this.act(toggleSleep) },
-  onPat() { this.act(pat) },
+  onPat() { if (!this.game) this.act(pat) },
+
+  onPlay() {
+    if (!this.pet) return
+    const boleh = canPlay(this.pet, Date.now())
+    if (!boleh.ok) {
+      this.act(() => boleh)
+      return
+    }
+    this.aksi = ''
+    this.game = true
+    this.render()
+  },
+
+  tebak(pilihan) {
+    if (!this.game) return
+    this.game = false
+    const daun = Math.random() < 0.5 ? 'kiri' : 'kanan'
+    const menang = pilihan === daun
+    this.act((pet, now) => play(pet, now, menang), menang ? 'senang' : 'sedih')
+  },
+
+  onKiri() { this.tebak('kiri') },
+  onKanan() { this.tebak('kanan') },
 
   onSwipe(e) {
     if (e.direction === 'right') {
@@ -202,14 +245,14 @@ for name, c in DEVICES.items():
     os.makedirs(os.path.join(src, 'pages', 'index'))
     art.export(os.path.join(src, 'common'), c['pet'])
     shutil.copy(os.path.join(HERE, 'pet.js'), os.path.join(src, 'common', 'pet.js'))
-    bars = '\n'.join([bar('Kenyang', 'kenyang'), bar('Senang', 'senang'), bar('Energi', 'energi')])
+    bars = '\n'.join([bar('Kenyang', 'kenyang'), bar('Senang', 'senang'), bar('Energi', 'energi'), bar('Bersih', 'bersih')])
     page = (PAGE.replace('__BARS__', bars).replace('__BUTTONS__', buttons(name))
                 .replace('__BARW__', str(c['barW'])).replace('__CSS__', css(name, c)))
     open(os.path.join(src, 'pages', 'index', 'index.ux'), 'w').write(page)
     open(os.path.join(src, 'app.ux'), 'w').write('<script>\nexport default {}\n</script>\n')
     manifest = {
         'package': 'com.example.mocipet', 'name': 'Moci', 'icon': '/common/icon.png',
-        'versionName': '1.0.0', 'versionCode': 1, 'minPlatformVersion': 1000, 'minAPILevel': 1,
+        'versionName': '1.1.0', 'versionCode': 2, 'minPlatformVersion': 1000, 'minAPILevel': 1,
         'deviceTypeList': ['watch'],
         'features': [{'name': 'system.storage'}, {'name': 'system.vibrator'}, {'name': 'system.app'}],
         'config': {'logLevel': 'log', 'designWidth': c['W']},
@@ -217,7 +260,7 @@ for name, c in DEVICES.items():
         'display': {'backgroundColor': '#000000'},
     }
     json.dump(manifest, open(os.path.join(src, 'manifest.json'), 'w'), indent=2)
-    pkg = {'name': f'moci-{name}', 'version': '1.0.0', 'private': True,
+    pkg = {'name': f'moci-{name}', 'version': '1.1.0', 'private': True,
            'scripts': {'build': 'aiot build', 'start': 'aiot start'},
            'devDependencies': {'aiot-toolkit': '^2.0.4'}}
     json.dump(pkg, open(os.path.join(root, 'package.json'), 'w'), indent=2)

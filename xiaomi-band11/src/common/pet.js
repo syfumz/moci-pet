@@ -2,20 +2,22 @@
 export const SAVE_KEY = 'moci_v1'
 
 const HOUR = 3600000
-const AWAKE = { kenyang: -6, senang: -4, energi: -5 } // perubahan per jam
-const SLEEP = { kenyang: -3, senang: -1, energi: 20 }
+const AWAKE = { kenyang: -6, senang: -4, energi: -5, bersih: -4 } // perubahan per jam
+const SLEEP = { kenyang: -3, senang: -1, energi: 20, bersih: -1 }
 const PAT_COOLDOWN = 30000
+const XP_PER_LEVEL = 20
 
 const clamp = (v) => Math.max(0, Math.min(100, v))
 
 export function newPet(now) {
-  return { kenyang: 80, senang: 80, energi: 80, tidur: false, lahir: now, update: now, elus: 0 }
+  return { kenyang: 80, senang: 80, energi: 80, bersih: 80, xp: 0, tidur: false, lahir: now, update: now, elus: 0 }
 }
 
 function apply(pet, rate, hours) {
   pet.kenyang = clamp(pet.kenyang + rate.kenyang * hours)
   pet.senang = clamp(pet.senang + rate.senang * hours)
   pet.energi = clamp(pet.energi + rate.energi * hours)
+  pet.bersih = clamp(pet.bersih + rate.bersih * hours)
 }
 
 // Hitung waktu yang lewat, termasuk saat app ditutup.
@@ -36,23 +38,59 @@ export function tick(pet, now) {
   return pet
 }
 
+export function level(pet) {
+  return Math.floor(pet.xp / XP_PER_LEVEL) + 1
+}
+
+// Aksesori yang terbuka sesuai level
+export function accessory(pet) {
+  const lv = level(pet)
+  if (lv >= 10) return 'mahkota'
+  if (lv >= 6) return 'pita'
+  if (lv >= 3) return 'bunga'
+  return 'polos'
+}
+
+// Tambah XP; kalau naik level, pesannya diganti
+function reward(pet, xp, pesan) {
+  const sebelum = level(pet)
+  pet.xp += xp
+  return { ok: true, pesan: level(pet) > sebelum ? 'Naik level ' + level(pet) + '!' : pesan }
+}
+
 export function feed(pet, now) {
   tick(pet, now)
   if (pet.tidur) return { ok: false, pesan: 'Sst, lagi tidur' }
   if (pet.kenyang >= 95) return { ok: false, pesan: 'Sudah kenyang' }
   pet.kenyang = clamp(pet.kenyang + 25)
-  return { ok: true, pesan: 'Nyam nyam!' }
+  pet.bersih = clamp(pet.bersih - 5)
+  return reward(pet, 2, 'Nyam nyam!')
 }
 
-export function play(pet, now) {
+export function bath(pet, now) {
+  tick(pet, now)
+  if (pet.tidur) return { ok: false, pesan: 'Sst, lagi tidur' }
+  if (pet.bersih >= 95) return { ok: false, pesan: 'Masih bersih' }
+  pet.bersih = 100
+  return reward(pet, 2, 'Segar!')
+}
+
+// Mini game: tebak daun di kiri atau kanan. Cek dulu apakah boleh main.
+export function canPlay(pet, now) {
   tick(pet, now)
   if (pet.tidur) return { ok: false, pesan: 'Sst, lagi tidur' }
   if (pet.energi < 15) return { ok: false, pesan: 'Terlalu capek' }
   if (pet.kenyang < 10) return { ok: false, pesan: 'Makan dulu ya' }
-  pet.senang = clamp(pet.senang + 20)
+  return { ok: true, pesan: 'Daunnya di mana?' }
+}
+
+export function play(pet, now, menang) {
+  const boleh = canPlay(pet, now)
+  if (!boleh.ok) return boleh
+  pet.senang = clamp(pet.senang + (menang ? 20 : 8))
   pet.energi = clamp(pet.energi - 10)
   pet.kenyang = clamp(pet.kenyang - 5)
-  return { ok: true, pesan: 'Hore, seru!' }
+  return reward(pet, menang ? 5 : 2, menang ? 'Benar! Hore!' : 'Yah, salah')
 }
 
 export function toggleSleep(pet, now) {
@@ -79,6 +117,7 @@ export function mood(pet) {
   if (pet.tidur) return 'tidur'
   if (pet.kenyang < 30) return 'lapar'
   if (pet.energi < 25) return 'ngantuk'
+  if (pet.bersih < 30) return 'kotor'
   if (pet.senang < 30) return 'sedih'
   if (pet.senang >= 70 && pet.kenyang >= 50) return 'senang'
   return 'biasa'
@@ -93,7 +132,9 @@ export function parse(text) {
   if (!text) return null
   try {
     const p = JSON.parse(text)
-    const angka = ['kenyang', 'senang', 'energi', 'lahir', 'update', 'elus']
+    if (p && p.bersih === undefined) p.bersih = 80
+    if (p && p.xp === undefined) p.xp = 0
+    const angka = ['kenyang', 'senang', 'energi', 'bersih', 'xp', 'lahir', 'update', 'elus']
     if (!p || !angka.every((k) => typeof p[k] === 'number' && isFinite(p[k]))) return null
     p.tidur = p.tidur === true
     return p

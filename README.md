@@ -1,6 +1,8 @@
 # Moci: Peliharaan Virtual di Pergelangan Tangan
 
-Moci adalah game peliharaan virtual untuk smartwatch dan smartband Xiaomi/Redmi. Bentuknya mochi putih kecil dengan sehelai daun di kepala. Tugasmu sederhana: beri makan, ajak main, dan biarkan dia tidur.
+[![Build RPK](https://github.com/syfumz/moci-pet/actions/workflows/build.yml/badge.svg)](https://github.com/syfumz/moci-pet/actions/workflows/build.yml)
+
+Moci adalah game peliharaan virtual untuk smartwatch dan smartband Xiaomi/Redmi. Bentuknya mochi putih kecil dengan sehelai daun di kepala. Tugasmu: beri makan, ajak main, mandikan, dan biarkan dia tidur. Makin sering dirawat, levelnya naik dan dia mendapat aksesori baru.
 
 Moci berjalan sepenuhnya di perangkat, tanpa internet, tanpa akun, dan tanpa mengumpulkan data. Ini adalah *quick app* Xiaomi Vela (`.rpk`), **bukan APK Android**.
 
@@ -10,26 +12,30 @@ Moci berjalan sepenuhnya di perangkat, tanpa internet, tanpa akun, dan tanpa men
 
 ## Status
 
-- Logika permainan sudah dites di komputer.
-- **Belum pernah di-build dengan aiot-toolkit dan belum dicoba di perangkat asli.** Anggap ini versi percobaan.
+Versi **1.1.0**
+
+- Logika permainan punya tes otomatis.
+- File `.rpk` berhasil di-build otomatis lewat GitHub Actions.
+- **Belum dicoba di jam atau band asli.** Kalau kamu mencobanya, laporkan hasilnya lewat *issue*.
 
 ## Fitur
 
 | Fitur | Penjelasan |
 |---|---|
-| Beri makan | Menambah rasa kenyang |
-| Ajak main | Menambah rasa senang, mengurangi energi |
+| Beri makan | Menambah rasa kenyang, dengan animasi makan |
+| Mandi | Membersihkan Moci, dengan animasi gelembung |
+| Mini game | Tebak daun ada di **Kiri** atau **Kanan** |
 | Tidur / bangun | Memulihkan energi |
 | Elus | Ketuk badan Moci |
-| Ekspresi | Biasa, senang, lapar, mengantuk, sedih, tidur, dan kedip |
-| Animasi | Moci bergerak naik turun saat bangun |
-| Indikator | Tiga bar: hijau (aman), kuning (di bawah 60), merah (di bawah 30) |
-| Umur | Dihitung dalam hari sejak pertama dibuka |
+| Level | Naik setiap 20 XP |
+| Aksesori | Bunga (Lv 3), pita (Lv 6), mahkota (Lv 10) |
+| Ekspresi | Senang, lapar, mengantuk, sedih, kotor, tidur, dan kedip |
+| Indikator | Empat bar: hijau (aman), kuning (di bawah 60), merah (di bawah 30) |
 | Waktu nyata | Kondisi tetap berubah saat aplikasi ditutup |
 | Simpan otomatis | Progres tersimpan di perangkat |
 | Getar | Getaran pendek saat aksi berhasil |
 
-Moci **tidak bisa mati**. Kalau diabaikan, dia hanya lapar atau sedih.
+Moci **tidak bisa mati**. Kalau diabaikan, dia hanya lapar, kotor, atau sedih.
 
 ## Perangkat yang didukung
 
@@ -44,39 +50,31 @@ Firmware **versi global** mungkin menolak pemasangan aplikasi pihak ketiga. Cek 
 
 ## Cara install
 
-Belum ada file siap pasang, jadi aplikasi harus di-build dulu di komputer.
+### Cara mudah: unduh hasil build
 
-### 1. Siapkan
+1. Masuk ke akun GitHub, lalu buka tab [**Actions > Build RPK**](https://github.com/syfumz/moci-pet/actions/workflows/build.yml).
+2. Klik proses paling atas yang bertanda centang hijau.
+3. Di bagian **Artifacts**, unduh `moci-redmi-watch6` atau `moci-xiaomi-band11`.
+4. Ekstrak ZIP-nya untuk mendapatkan file `.rpk`, lalu lanjut ke [Pasang ke perangkat](#pasang-ke-perangkat).
 
-- Komputer dengan [Node.js](https://nodejs.org) (versi LTS) dan internet
-- HP Android yang sudah terhubung ke jam/band lewat **Mi Fitness**
+Artifact GitHub kedaluwarsa setelah beberapa waktu (standarnya 90 hari). Kalau sudah hilang, build sendiri.
 
-### 2. Unduh proyek
+### Build sendiri
+
+Perlu [Node.js](https://nodejs.org) versi 20 atau lebih baru dan internet.
 
 ```bash
 git clone https://github.com/syfumz/moci-pet.git
-cd moci-pet
-```
-
-Atau klik **Code > Download ZIP** di halaman GitHub.
-
-### 3. Build
-
-Untuk Redmi Watch 6:
-
-```bash
-cd redmi-watch6
+cd moci-pet/redmi-watch6      # atau moci-pet/xiaomi-band11
 npm install
 npm run build
 ```
 
-Untuk Xiaomi Band 11, ganti baris pertama menjadi `cd xiaomi-band11`.
-
 Hasilnya file `.rpk` di folder `dist/`.
 
-### 4. Pasang ke perangkat
+### Pasang ke perangkat
 
-Kirim file `.rpk` ke HP, lalu pakai salah satu:
+Siapkan HP Android yang sudah terhubung ke jam/band lewat **Mi Fitness**. Kirim file `.rpk` ke HP, lalu pakai salah satu:
 
 - **AstroBox**: hubungkan perangkat, buka kartu *quick app* di halaman perangkat, ketuk **+**, pilih file `.rpk`.
 - **Notify for Xiaomi**: buka menu *Third party app (.rpk)*, pilih file.
@@ -94,21 +92,22 @@ Setelah terpasang, hubungkan lagi perangkat ke Mi Fitness. Moci muncul di daftar
 
 ## Cara bermain
 
-| Aksi | Efek | Ditolak jika |
-|---|---|---|
-| **Makan** | Kenyang +25 | Kenyang 95 ke atas, atau sedang tidur |
-| **Main** | Senang +20, Energi -10, Kenyang -5 | Energi di bawah 15, Kenyang di bawah 10, atau sedang tidur |
-| **Tidur** | Energi pulih 20 per jam | Energi 95 ke atas |
-| **Bangun** | Menghentikan tidur | - |
-| **Elus** | Senang +3, sekali per 30 detik | Sedang tidur |
-| Geser ke kanan | Keluar dari aplikasi | - |
+| Aksi | Efek | XP | Ditolak jika |
+|---|---|---|---|
+| **Makan** | Kenyang +25, Bersih -5 | 2 | Kenyang 95 ke atas, atau sedang tidur |
+| **Mandi** | Bersih jadi 100 | 2 | Bersih 95 ke atas, atau sedang tidur |
+| **Main**, tebakan benar | Senang +20, Energi -10, Kenyang -5 | 5 | Energi di bawah 15, Kenyang di bawah 10, atau sedang tidur |
+| **Main**, tebakan salah | Senang +8, Energi -10, Kenyang -5 | 2 | sama seperti di atas |
+| **Tidur** | Energi pulih 20 per jam | - | Energi 95 ke atas |
+| **Elus** | Senang +3, sekali per 30 detik | - | Sedang tidur |
+| Geser ke kanan | Keluar dari aplikasi | - | - |
 
 Perubahan seiring waktu (nilai 0 sampai 100):
 
-| Kondisi | Kenyang | Senang | Energi |
-|---|---|---|---|
-| Bangun | -6 per jam | -4 per jam | -5 per jam |
-| Tidur | -3 per jam | -1 per jam | +20 per jam |
+| Kondisi | Kenyang | Senang | Energi | Bersih |
+|---|---|---|---|---|
+| Bangun | -6 per jam | -4 per jam | -5 per jam | -4 per jam |
+| Tidur | -3 per jam | -1 per jam | +20 per jam | -1 per jam |
 
 Moci bangun sendiri saat energinya penuh. Peliharaan baru mulai dari angka 80, jadi cukup dijenguk 2 sampai 3 kali sehari.
 
@@ -126,7 +125,8 @@ moci-pet/
 ├── xiaomi-band11/    proyek untuk Band 11
 ├── tools/            sumber bersama: logika, gambar, pembuat proyek
 ├── test/             tes logika permainan
-└── docs/             gambar pratinjau
+├── docs/             gambar pratinjau
+└── .github/          build otomatis
 ```
 
 ## Untuk developer

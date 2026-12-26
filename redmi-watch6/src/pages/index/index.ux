@@ -1,7 +1,7 @@
 <template>
   <div class="page" onswipe="onSwipe">
     <text class="judul">Moci</text>
-    <text class="umur">Umur {{umur}} hari</text>
+    <text class="umur">Lv {{level}} - {{umur}} hari</text>
     <div class="pet-box" onclick="onPat">
       <image class="pet {{goyang}}" src="{{gambar}}"></image>
     </div>
@@ -18,10 +18,23 @@
       <text class="label">Energi</text>
       <div class="track"><div class="isi" style="width: {{energiW}}px; background-color: {{energiC}};"></div></div>
     </div>
-    <div class="baris">
-      <div class="btn makan" onclick="onFeed"><text class="btn-text">Makan</text></div>
-      <div class="btn main" onclick="onPlay"><text class="btn-text">Main</text></div>
-      <div class="btn tidur" onclick="onSleep"><text class="btn-text">{{tombolTidur}}</text></div>
+    <div class="stat">
+      <text class="label">Bersih</text>
+      <div class="track"><div class="isi" style="width: {{bersihW}}px; background-color: {{bersihC}};"></div></div>
+    </div>
+    <div class="tombol" if="{{!game}}">
+      <div class="baris">
+        <div class="btn makan" onclick="onFeed"><text class="btn-text">Makan</text></div>
+        <div class="btn main" onclick="onPlay"><text class="btn-text">Main</text></div>
+        <div class="btn mandi" onclick="onBath"><text class="btn-text">Mandi</text></div>
+        <div class="btn tidur" onclick="onSleep"><text class="btn-text">{{tombolTidur}}</text></div>
+      </div>
+    </div>
+    <div class="tombol" if="{{game}}">
+      <div class="baris">
+        <div class="btn main" onclick="onKiri"><text class="btn-text">Kiri</text></div>
+        <div class="btn mandi" onclick="onKanan"><text class="btn-text">Kanan</text></div>
+      </div>
     </div>
   </div>
 </template>
@@ -30,24 +43,27 @@
 import storage from '@system.storage'
 import vibrator from '@system.vibrator'
 import app from '@system.app'
-import { SAVE_KEY, newPet, tick, feed, play, toggleSleep, pat, mood, ageDays, parse } from '../../common/pet.js'
+import { SAVE_KEY, newPet, tick, feed, bath, canPlay, play, toggleSleep, pat, mood, ageDays, level, accessory, parse } from '../../common/pet.js'
 
 const BAR_WIDTH = 240
 const KATA = {
   biasa: 'Halo!', senang: 'Aku senang!', lapar: 'Aku lapar...',
-  ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...'
+  ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...', kotor: 'Mandiin aku'
 }
 
 export default {
   private: {
-    gambar: '/common/biasa.png',
+    gambar: '/common/biasa_polos.png',
+    game: false,
+    level: 1,
     goyang: '',
     pesan: 'Memuat...',
     umur: 0,
     tombolTidur: 'Tidur',
     kenyangW: 0, kenyangC: '#3ccf7a',
     senangW: 0, senangC: '#3ccf7a',
-    energiW: 0, energiC: '#3ccf7a'
+    energiW: 0, energiC: '#3ccf7a',
+    bersihW: 0, bersihC: '#3ccf7a'
   },
 
   onShow() {
@@ -104,6 +120,7 @@ export default {
   animate() {
     this.frame += 1
     if (this.tahan > 0) this.tahan -= 1
+    if (!this.tahan) this.aksi = ''
     this.render()
   },
 
@@ -114,12 +131,15 @@ export default {
     tick(pet, now)
     const m = mood(pet)
     const kedip = m === 'biasa' && this.frame % 6 === 5
-    this.gambar = '/common/' + (kedip ? 'kedip' : m) + '.png'
+    const wajah = this.aksi || (kedip ? 'kedip' : m)
+    this.gambar = '/common/' + wajah + '_' + accessory(pet) + '.png'
+    this.level = level(pet)
     this.goyang = m !== 'tidur' && this.frame % 2 === 1 ? 'turun' : ''
-    if (!this.tahan) this.pesan = KATA[m]
+    if (this.game) this.pesan = 'Daunnya di mana?'
+    else if (!this.tahan) this.pesan = KATA[m]
     this.umur = ageDays(pet, now)
     this.tombolTidur = pet.tidur ? 'Bangun' : 'Tidur'
-    const keys = ['kenyang', 'senang', 'energi']
+    const keys = ['kenyang', 'senang', 'energi', 'bersih']
     for (let i = 0; i < keys.length; i++) {
       const v = pet[keys[i]]
       this[keys[i] + 'W'] = Math.round(BAR_WIDTH * v / 100)
@@ -127,20 +147,44 @@ export default {
     }
   },
 
-  act(fn) {
+  act(fn, wajah) {
     if (!this.pet) return
     const hasil = fn(this.pet, Date.now())
     this.pesan = hasil.pesan
     this.tahan = 3
+    this.aksi = hasil.ok && wajah ? wajah : ''
     if (hasil.ok) vibrator.vibrate({ mode: 'short' })
     this.render()
     this.save()
   },
 
-  onFeed() { this.act(feed) },
-  onPlay() { this.act(play) },
+  onFeed() { this.act(feed, 'makan') },
+  onBath() { this.act(bath, 'mandi') },
   onSleep() { this.act(toggleSleep) },
-  onPat() { this.act(pat) },
+  onPat() { if (!this.game) this.act(pat) },
+
+  onPlay() {
+    if (!this.pet) return
+    const boleh = canPlay(this.pet, Date.now())
+    if (!boleh.ok) {
+      this.act(() => boleh)
+      return
+    }
+    this.aksi = ''
+    this.game = true
+    this.render()
+  },
+
+  tebak(pilihan) {
+    if (!this.game) return
+    this.game = false
+    const daun = Math.random() < 0.5 ? 'kiri' : 'kanan'
+    const menang = pilihan === daun
+    this.act((pet, now) => play(pet, now, menang), menang ? 'senang' : 'sedih')
+  },
+
+  onKiri() { this.tebak('kiri') },
+  onKanan() { this.tebak('kanan') },
 
   onSwipe(e) {
     if (e.direction === 'right') {
@@ -159,14 +203,16 @@ export default {
 .pet { width: 188px; height: 188px; }
 .turun { margin-top: 8px; }
 .pesan { width: 432px; text-align: center; font-size: 26px; height: 36px; color: #ffd76a; margin-bottom: 4px; }
-.stat { height: 30px; align-items: center; justify-content: center; }
+.stat { height: 26px; align-items: center; justify-content: center; }
 .label { width: 110px; font-size: 22px; color: #d6d6e0; }
 .track { width: 240px; height: 14px; border-radius: 7px; background-color: #2a2a33; }
 .isi { height: 14px; border-radius: 7px; }
+.tombol { width: 432px; flex-direction: column; }
 .baris { width: 432px; height: 64px; margin-top: 12px; justify-content: center; }
-.btn { width: 112px; height: 64px; margin-left: 5px; margin-right: 5px; border-radius: 32px; justify-content: center; align-items: center; }
-.btn-text { font-size: 26px; color: #ffffff; }
+.btn { width: 88px; height: 64px; margin-left: 4px; margin-right: 4px; border-radius: 32px; justify-content: center; align-items: center; }
+.btn-text { font-size: 22px; color: #ffffff; }
 .makan { background-color: #c2571a; }
 .main { background-color: #1f7a4d; }
+.mandi { background-color: #1d6fa8; }
 .tidur { background-color: #4b46a8; }
 </style>
