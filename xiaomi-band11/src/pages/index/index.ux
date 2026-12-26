@@ -1,41 +1,52 @@
 <template>
   <div class="page" onswipe="onSwipe">
-    <text class="judul">Moci</text>
-    <text class="umur">Lv {{level}} - {{umur}} hari</text>
-    <div class="pet-box" onclick="onPat">
-      <image class="pet {{goyang}}" src="{{gambar}}"></image>
-    </div>
+    <text class="kepala">Lv {{level}}, {{umur}} hari</text>
+    <div class="xp"><div class="xp-isi" style="width: {{xpW}}px;"></div></div>
+    <stack class="panggung">
+      <image class="latar" src="{{latar}}"></image>
+      <div class="pet-box" onclick="onPat">
+        <image class="pet {{goyang}}" src="{{gambar}}"></image>
+      </div>
+    </stack>
     <text class="pesan">{{pesan}}</text>
-    <div class="stat">
-      <text class="label">Kenyang</text>
-      <div class="track"><div class="isi" style="width: {{kenyangW}}px; background-color: {{kenyangC}};"></div></div>
-    </div>
-    <div class="stat">
-      <text class="label">Senang</text>
-      <div class="track"><div class="isi" style="width: {{senangW}}px; background-color: {{senangC}};"></div></div>
-    </div>
-    <div class="stat">
-      <text class="label">Energi</text>
-      <div class="track"><div class="isi" style="width: {{energiW}}px; background-color: {{energiC}};"></div></div>
-    </div>
-    <div class="stat">
-      <text class="label">Bersih</text>
-      <div class="track"><div class="isi" style="width: {{bersihW}}px; background-color: {{bersihC}};"></div></div>
-    </div>
-    <div class="tombol" if="{{!game}}">
+    <div class="dock" if="{{!game}}">
       <div class="baris">
-        <div class="btn makan" onclick="onFeed"><text class="btn-text">Makan</text></div>
-        <div class="btn main" onclick="onPlay"><text class="btn-text">Main</text></div>
+        <div class="sel" onclick="onFeed">
+          <image class="ikon" src="/common/btn_makan.png"></image>
+          <div class="track"><div class="isi" style="width: {{kenyangW}}px; background-color: {{kenyangC}};"></div></div>
+          <text class="label">Makan</text>
+        </div>
+        <div class="sel" onclick="onPlay">
+          <image class="ikon" src="/common/btn_main.png"></image>
+          <div class="track"><div class="isi" style="width: {{senangW}}px; background-color: {{senangC}};"></div></div>
+          <text class="label">Main</text>
+        </div>
       </div>
-      <div class="baris kedua">
-        <div class="btn mandi" onclick="onBath"><text class="btn-text">Mandi</text></div>
-        <div class="btn tidur" onclick="onSleep"><text class="btn-text">{{tombolTidur}}</text></div>
+      <div class="baris">
+        <div class="sel" onclick="onBath">
+          <image class="ikon" src="/common/btn_mandi.png"></image>
+          <div class="track"><div class="isi" style="width: {{bersihW}}px; background-color: {{bersihC}};"></div></div>
+          <text class="label">Mandi</text>
+        </div>
+        <div class="sel" onclick="onSleep">
+          <image class="ikon" src="{{ikonTidur}}"></image>
+          <div class="track"><div class="isi" style="width: {{energiW}}px; background-color: {{energiC}};"></div></div>
+          <text class="label">{{labelTidur}}</text>
+        </div>
       </div>
     </div>
-    <div class="tombol" if="{{game}}">
+    <div class="dock" if="{{game}}">
       <div class="baris">
-        <div class="btn main" onclick="onKiri"><text class="btn-text">Kiri</text></div>
-        <div class="btn mandi" onclick="onKanan"><text class="btn-text">Kanan</text></div>
+        <div class="sel" onclick="onKiri">
+          <image class="ikon" src="/common/btn_kiri.png"></image>
+          <div class="kosong"></div>
+          <text class="label">Kiri</text>
+        </div>
+        <div class="sel" onclick="onKanan">
+          <image class="ikon" src="/common/btn_kanan.png"></image>
+          <div class="kosong"></div>
+          <text class="label">Kanan</text>
+        </div>
       </div>
     </div>
   </div>
@@ -45,9 +56,10 @@
 import storage from '@system.storage'
 import vibrator from '@system.vibrator'
 import app from '@system.app'
-import { SAVE_KEY, newPet, tick, feed, bath, canPlay, play, toggleSleep, pat, mood, ageDays, level, accessory, parse } from '../../common/pet.js'
+import { SAVE_KEY, newPet, tick, feed, bath, canPlay, play, toggleSleep, pat, mood, ageDays, level, accessory, xpProgress, parse } from '../../common/pet.js'
 
-const BAR_WIDTH = 100
+const BAR_WIDTH = 48
+const XP_WIDTH = 80
 const KATA = {
   biasa: 'Halo!', senang: 'Aku senang!', lapar: 'Aku lapar...',
   ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...', kotor: 'Mandiin aku'
@@ -58,10 +70,13 @@ export default {
     gambar: '/common/biasa_polos.png',
     game: false,
     level: 1,
+    xpW: 0,
+    latar: '/common/siang.png',
+    ikonTidur: '/common/btn_tidur.png',
     goyang: '',
     pesan: 'Memuat...',
     umur: 0,
-    tombolTidur: 'Tidur',
+    labelTidur: 'Tidur',
     kenyangW: 0, kenyangC: '#3ccf7a',
     senangW: 0, senangC: '#3ccf7a',
     energiW: 0, energiC: '#3ccf7a',
@@ -136,11 +151,14 @@ export default {
     const wajah = this.aksi || (kedip ? 'kedip' : m)
     this.gambar = '/common/' + wajah + '_' + accessory(pet) + '.png'
     this.level = level(pet)
+    this.xpW = Math.round(XP_WIDTH * xpProgress(pet))
+    this.latar = pet.tidur ? '/common/malam.png' : '/common/siang.png'
+    this.ikonTidur = pet.tidur ? '/common/btn_bangun.png' : '/common/btn_tidur.png'
     this.goyang = m !== 'tidur' && this.frame % 2 === 1 ? 'turun' : ''
     if (this.game) this.pesan = 'Daunnya di mana?'
     else if (!this.tahan) this.pesan = KATA[m]
     this.umur = ageDays(pet, now)
-    this.tombolTidur = pet.tidur ? 'Bangun' : 'Tidur'
+    this.labelTidur = pet.tidur ? 'Bangun' : 'Tidur'
     const keys = ['kenyang', 'senang', 'energi', 'bersih']
     for (let i = 0; i < keys.length; i++) {
       const v = pet[keys[i]]
@@ -199,23 +217,21 @@ export default {
 
 <style>
 .page { width: 212px; height: 520px; flex-direction: column; align-items: center; background-color: #000000; }
-.judul { margin-top: 36px; font-size: 28px; height: 36px; color: #ffffff; }
-.umur { font-size: 18px; height: 26px; color: #9a9aa8; }
-.pet-box { width: 140px; height: 148px; flex-direction: column; align-items: center; }
-.pet { width: 140px; height: 140px; }
-.turun { margin-top: 8px; }
-.pesan { width: 212px; text-align: center; font-size: 22px; height: 32px; color: #ffd76a; margin-bottom: 4px; }
-.stat { height: 26px; align-items: center; justify-content: center; }
-.label { width: 78px; font-size: 18px; color: #d6d6e0; }
-.track { width: 100px; height: 12px; border-radius: 6px; background-color: #2a2a33; }
-.isi { height: 12px; border-radius: 6px; }
-.tombol { width: 212px; flex-direction: column; }
-.baris { width: 212px; height: 48px; margin-top: 8px; justify-content: center; }
-.kedua { margin-top: 6px; }
-.btn { width: 76px; height: 48px; margin-left: 4px; margin-right: 4px; border-radius: 24px; justify-content: center; align-items: center; }
-.btn-text { font-size: 20px; color: #ffffff; }
-.makan { background-color: #c2571a; }
-.main { background-color: #1f7a4d; }
-.mandi { background-color: #1d6fa8; }
-.tidur { background-color: #4b46a8; }
+.kepala { margin-top: 26px; font-size: 20px; height: 28px; color: #ffffff; }
+.xp { width: 80px; height: 6px; margin-top: 2px; border-radius: 3px; background-color: #2b2840; }
+.xp-isi { height: 6px; border-radius: 3px; background-color: #b9a6ff; }
+.panggung { width: 196px; height: 188px; margin-top: 8px; }
+.latar { width: 196px; height: 188px; }
+.pet-box { width: 196px; height: 188px; flex-direction: column; align-items: center; }
+.pet { width: 154px; height: 154px; margin-top: 28px; }
+.turun { margin-top: 33px; }
+.pesan { width: 212px; margin-top: 4px; text-align: center; font-size: 20px; height: 28px; color: #ffd76a; }
+.dock { width: 212px; height: 176px; margin-top: 6px; flex-direction: column; }
+.baris { width: 212px; height: 86px; margin-bottom: 4px; justify-content: center; }
+.sel { width: 82px; height: 86px; flex-direction: column; align-items: center; }
+.ikon { width: 52px; height: 52px; }
+.track { width: 48px; height: 6px; margin-top: 4px; border-radius: 3px; background-color: #2b2b36; }
+.isi { height: 6px; border-radius: 3px; }
+.kosong { width: 48px; height: 6px; margin-top: 4px; }
+.label { width: 82px; margin-top: 2px; text-align: center; font-size: 16px; height: 22px; color: #c9c9d6; }
 </style>

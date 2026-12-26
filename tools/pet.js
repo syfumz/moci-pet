@@ -42,6 +42,11 @@ export function level(pet) {
   return Math.floor(pet.xp / XP_PER_LEVEL) + 1
 }
 
+// Kemajuan menuju level berikutnya, 0 sampai 1
+export function xpProgress(pet) {
+  return (pet.xp % XP_PER_LEVEL) / XP_PER_LEVEL
+}
+
 // Aksesori yang terbuka sesuai level
 export function accessory(pet) {
   const lv = level(pet)

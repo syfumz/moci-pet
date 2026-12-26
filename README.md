@@ -12,7 +12,7 @@ Moci berjalan sepenuhnya di perangkat, tanpa internet, tanpa akun, dan tanpa men
 
 ## Status
 
-Versi **1.1.0**
+Versi **1.2.0**
 
 - Logika permainan punya tes otomatis.
 - File `.rpk` berhasil di-build otomatis lewat GitHub Actions.
@@ -30,12 +30,24 @@ Versi **1.1.0**
 | Level | Naik setiap 20 XP |
 | Aksesori | Bunga (Lv 3), pita (Lv 6), mahkota (Lv 10) |
 | Ekspresi | Senang, lapar, mengantuk, sedih, kotor, tidur, dan kedip |
-| Indikator | Empat bar: hijau (aman), kuning (di bawah 60), merah (di bawah 30) |
+| Status di tombol | Bar di bawah tombol: hijau (aman), kuning (di bawah 60), merah (di bawah 30) |
+| Pemandangan | Taman saat siang, langit berbintang saat Moci tidur |
 | Waktu nyata | Kondisi tetap berubah saat aplikasi ditutup |
 | Simpan otomatis | Progres tersimpan di perangkat |
 | Getar | Getaran pendek saat aksi berhasil |
 
 Moci **tidak bisa mati**. Kalau diabaikan, dia hanya lapar, kotor, atau sedih.
+
+## Membaca status
+
+| Tombol | Bar di bawahnya menunjukkan |
+|---|---|
+| Makan | Kenyang |
+| Main | Senang |
+| Mandi | Bersih |
+| Tidur | Energi |
+
+Bar tipis di bawah tulisan level adalah XP menuju level berikutnya.
 
 ## Perangkat yang didukung
 

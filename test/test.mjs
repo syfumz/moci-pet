@@ -29,6 +29,7 @@ p = P.newPet(T); assert.equal(P.level(p), 1); assert.equal(P.accessory(p), 'polo
 p.xp = 19; p.kenyang = 10; assert.equal(P.feed(p, T).pesan, 'Naik level 2!')
 p.xp = 40; assert.equal(P.accessory(p), 'bunga'); p.xp = 100; assert.equal(P.accessory(p), 'pita')
 p.xp = 180; assert.equal(P.accessory(p), 'mahkota')
+p.xp = 25; assert.equal(P.xpProgress(p), 0.25)
 // data versi 1.0 tetap terbaca
 const lama = P.newPet(T); delete lama.bersih; delete lama.xp
 const baca = P.parse(JSON.stringify(lama)); assert.equal(baca.bersih, 80); assert.equal(baca.xp, 0)
