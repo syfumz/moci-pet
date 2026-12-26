@@ -2,13 +2,17 @@
 
 [![Build RPK](https://github.com/syfumz/moci-pet/actions/workflows/build.yml/badge.svg)](https://github.com/syfumz/moci-pet/actions/workflows/build.yml)
 
-Moci adalah game peliharaan virtual untuk smartwatch dan smartband Xiaomi/Redmi. Bentuknya mochi putih kecil dengan sehelai daun di kepala. Tugasmu: beri makan, ajak main, mandikan, dan biarkan dia tidur. Makin sering dirawat, levelnya naik dan dia mendapat aksesori baru.
+**Moci** adalah game peliharaan virtual untuk **Redmi Watch 6** dan **Xiaomi Band 11**. Kamu merawat mochi kecil berdaun dua: memberinya makan, memandikannya, mengajaknya bermain, dan menidurkannya. Makin rajin dirawat, levelnya naik dan dia mendapat bunga, pita, sampai mahkota.
 
-Moci berjalan sepenuhnya di perangkat, tanpa internet, tanpa akun, dan tanpa mengumpulkan data. Ini adalah *quick app* Xiaomi Vela (`.rpk`), **bukan APK Android**.
+- Berjalan sepenuhnya di perangkat: tanpa internet, tanpa akun, tanpa pengumpulan data
+- Cukup dijenguk 2 sampai 3 kali sehari
+- Berupa *quick app* Xiaomi Vela (`.rpk`), **bukan APK Android**
+
+**Daftar isi:** [Fitur](#fitur) · [Perangkat](#perangkat-yang-didukung) · [Install](#cara-install) · [Cara bermain](#cara-bermain) · [Tanya jawab](#tanya-jawab) · [Riwayat versi](#riwayat-versi) · [Developer](#untuk-developer)
 
 ![Pratinjau tampilan Moci](docs/preview.png)
 
-> Gambar di atas dirender di browser dari kode aplikasi, bukan foto perangkat atau emulator.
+> Baris atas Redmi Watch 6, baris bawah Band 11. Gambar ini dirender di browser dari kode aplikasi, bukan foto perangkat atau emulator.
 
 ## Status
 
@@ -123,11 +127,33 @@ Perubahan seiring waktu (nilai 0 sampai 100):
 
 Moci bangun sendiri saat energinya penuh. Peliharaan baru mulai dari angka 80, jadi cukup dijenguk 2 sampai 3 kali sehari.
 
-## Keterbatasan
+## Tanya jawab
 
-- Tidak ada notifikasi. Moci tidak memanggil saat aplikasi ditutup.
-- Perhitungan waktu mengikuti jam perangkat.
-- Menghapus aplikasi kemungkinan ikut menghapus progres.
+**Apakah Moci bisa mati?**
+Tidak. Kalau lama ditinggal, dia hanya lapar, kotor, atau sedih, dan bisa dirawat lagi.
+
+**Apakah Moci tetap lapar saat aplikasi ditutup?**
+Ya. Saat dibuka lagi, aplikasi menghitung waktu yang sudah lewat.
+
+**Apakah ada notifikasi?**
+Tidak. Moci tidak memanggil saat aplikasi ditutup.
+
+**Bisa dipasang di iPhone?**
+Panduan di atas hanya untuk Android.
+
+**Bisa untuk Huawei Band?**
+Tidak. Huawei tidak memakai Xiaomi Vela.
+
+**Progres bisa hilang?**
+Menghapus aplikasi kemungkinan ikut menghapus progres. Perhitungan waktu juga mengikuti jam perangkat.
+
+## Riwayat versi
+
+| Versi | Perubahan |
+|---|---|
+| **1.2.0** | Karakter digambar ulang, latar taman dan malam, status digabung ke tombol berikon |
+| **1.1.0** | Mandi, mini game tebak daun, level dan aksesori, animasi makan dan mandi |
+| **1.0.0** | Versi pertama: makan, main, tidur, elus |
 
 ## Struktur proyek
 
@@ -152,5 +178,5 @@ python3 tools/preview.py          # opsional, perlu Playwright
 ```
 
 - `tools/pet.js`: aturan permainan
-- `tools/art.py`: gambar Moci
+- `tools/art.py`: gambar Moci, latar, dan ikon tombol
 - `tools/build_projects.py`: tampilan dan konfigurasi tiap perangkat
