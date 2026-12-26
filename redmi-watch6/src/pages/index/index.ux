@@ -1,0 +1,172 @@
+<template>
+  <div class="page" onswipe="onSwipe">
+    <text class="judul">Moci</text>
+    <text class="umur">Umur {{umur}} hari</text>
+    <div class="pet-box" onclick="onPat">
+      <image class="pet {{goyang}}" src="{{gambar}}"></image>
+    </div>
+    <text class="pesan">{{pesan}}</text>
+    <div class="stat">
+      <text class="label">Kenyang</text>
+      <div class="track"><div class="isi" style="width: {{kenyangW}}px; background-color: {{kenyangC}};"></div></div>
+    </div>
+    <div class="stat">
+      <text class="label">Senang</text>
+      <div class="track"><div class="isi" style="width: {{senangW}}px; background-color: {{senangC}};"></div></div>
+    </div>
+    <div class="stat">
+      <text class="label">Energi</text>
+      <div class="track"><div class="isi" style="width: {{energiW}}px; background-color: {{energiC}};"></div></div>
+    </div>
+    <div class="baris">
+      <div class="btn makan" onclick="onFeed"><text class="btn-text">Makan</text></div>
+      <div class="btn main" onclick="onPlay"><text class="btn-text">Main</text></div>
+      <div class="btn tidur" onclick="onSleep"><text class="btn-text">{{tombolTidur}}</text></div>
+    </div>
+  </div>
+</template>
+
+<script>
+import storage from '@system.storage'
+import vibrator from '@system.vibrator'
+import app from '@system.app'
+import { SAVE_KEY, newPet, tick, feed, play, toggleSleep, pat, mood, ageDays, parse } from '../../common/pet.js'
+
+const BAR_WIDTH = 240
+const KATA = {
+  biasa: 'Halo!', senang: 'Aku senang!', lapar: 'Aku lapar...',
+  ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...'
+}
+
+export default {
+  private: {
+    gambar: '/common/biasa.png',
+    goyang: '',
+    pesan: 'Memuat...',
+    umur: 0,
+    tombolTidur: 'Tidur',
+    kenyangW: 0, kenyangC: '#3ccf7a',
+    senangW: 0, senangC: '#3ccf7a',
+    energiW: 0, energiC: '#3ccf7a'
+  },
+
+  onShow() {
+    this.frame = 0
+    this.tahan = 0
+    this.visible = true
+    if (this.pet) this.start()
+    else this.load()
+  },
+
+  onHide() {
+    this.visible = false
+    this.stop()
+    this.save()
+  },
+
+  onDestroy() {
+    this.stop()
+  },
+
+  load() {
+    const self = this
+    storage.get({
+      key: SAVE_KEY,
+      success(data) {
+        self.pet = parse(data) || newPet(Date.now())
+        self.save()
+        if (self.visible) self.start()
+      },
+      fail() {
+        // jangan menimpa data lama kalau gagal dibaca
+        self.pesan = 'Gagal memuat'
+      }
+    })
+  },
+
+  save() {
+    if (!this.pet) return
+    tick(this.pet, Date.now())
+    storage.set({ key: SAVE_KEY, value: JSON.stringify(this.pet) })
+  },
+
+  start() {
+    this.stop()
+    this.render()
+    this.timer = setInterval(() => this.animate(), 700)
+  },
+
+  stop() {
+    if (this.timer) clearInterval(this.timer)
+    this.timer = null
+  },
+
+  animate() {
+    this.frame += 1
+    if (this.tahan > 0) this.tahan -= 1
+    this.render()
+  },
+
+  render() {
+    const pet = this.pet
+    if (!pet) return
+    const now = Date.now()
+    tick(pet, now)
+    const m = mood(pet)
+    const kedip = m === 'biasa' && this.frame % 6 === 5
+    this.gambar = '/common/' + (kedip ? 'kedip' : m) + '.png'
+    this.goyang = m !== 'tidur' && this.frame % 2 === 1 ? 'turun' : ''
+    if (!this.tahan) this.pesan = KATA[m]
+    this.umur = ageDays(pet, now)
+    this.tombolTidur = pet.tidur ? 'Bangun' : 'Tidur'
+    const keys = ['kenyang', 'senang', 'energi']
+    for (let i = 0; i < keys.length; i++) {
+      const v = pet[keys[i]]
+      this[keys[i] + 'W'] = Math.round(BAR_WIDTH * v / 100)
+      this[keys[i] + 'C'] = v < 30 ? '#ff5a5f' : v < 60 ? '#ffc43d' : '#3ccf7a'
+    }
+  },
+
+  act(fn) {
+    if (!this.pet) return
+    const hasil = fn(this.pet, Date.now())
+    this.pesan = hasil.pesan
+    this.tahan = 3
+    if (hasil.ok) vibrator.vibrate({ mode: 'short' })
+    this.render()
+    this.save()
+  },
+
+  onFeed() { this.act(feed) },
+  onPlay() { this.act(play) },
+  onSleep() { this.act(toggleSleep) },
+  onPat() { this.act(pat) },
+
+  onSwipe(e) {
+    if (e.direction === 'right') {
+      this.save()
+      app.terminate()
+    }
+  }
+}
+</script>
+
+<style>
+.page { width: 432px; height: 514px; flex-direction: column; align-items: center; background-color: #000000; }
+.judul { margin-top: 14px; font-size: 32px; height: 40px; color: #ffffff; }
+.umur { font-size: 22px; height: 30px; color: #9a9aa8; }
+.pet-box { width: 188px; height: 196px; flex-direction: column; align-items: center; }
+.pet { width: 188px; height: 188px; }
+.turun { margin-top: 8px; }
+.pesan { width: 432px; text-align: center; font-size: 26px; height: 36px; color: #ffd76a; margin-bottom: 4px; }
+.stat { height: 30px; align-items: center; justify-content: center; }
+.label { width: 110px; font-size: 22px; color: #d6d6e0; }
+.track { width: 240px; height: 14px; border-radius: 7px; background-color: #2a2a33; }
+.isi { height: 14px; border-radius: 7px; }
+.baris { width: 432px; height: 64px; margin-top: 12px; justify-content: center; }
+.btn { width: 112px; height: 64px; margin-left: 5px; margin-right: 5px; border-radius: 32px; justify-content: center; align-items: center; }
+.btn-text { font-size: 26px; color: #ffffff; }
+.makan { background-color: #c2571a; }
+.main { background-color: #1f7a4d; }
+.tidur { background-color: #4b46a8; }
+</style>

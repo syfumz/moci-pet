@@ -1,0 +1,12 @@
+{
+  "name": "moci-redmi-watch6",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "aiot build",
+    "start": "aiot start"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "^2.0.4"
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+build/
+sign/
+__pycache__/
+*.rpk
+.DS_Store
