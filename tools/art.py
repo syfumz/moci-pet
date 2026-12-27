@@ -8,7 +8,8 @@ INK = (52, 30, 48, 255)
 WHITE = (255, 255, 255, 255)
 
 FACES = ['biasa', 'kedip', 'lirik', 'senang', 'lapar', 'ngantuk', 'sedih', 'tidur', 'kotor',
-         'makan1', 'makan2', 'mandi1', 'mandi2']
+         'makan1', 'makan2', 'mandi1', 'mandi2',
+         'kanan', 'semangat', 'kaget', 'pusing', 'cinta']
 STAGES = ['bayi', 'anak', 'dewasa']
 ACCS = ['polos', 'bunga', 'pita', 'topi', 'kacamata', 'mahkota']
 COLORS = {  # badan, bayangan, garis, bagian dalam telinga, syal
@@ -86,6 +87,12 @@ def drop(d, x, y, r, fill=(110, 190, 255, 255)):
     d.polygon([(x, y - r * 2), (x - r * .92, y - r * .4), (x + r * .92, y - r * .4)], fill=fill)
     d.ellipse([x - r, y - r, x + r, y + r], fill=fill)
     d.ellipse([x - r * .5, y - r * .2, x - r * .05, y + r * .35], fill=WHITE)
+
+def heart(d, x, y, r, fill=(244, 76, 120, 255)):
+    d.ellipse([x - r, y - r * .8, x + r * .06, y + r * .26], fill=fill)
+    d.ellipse([x - r * .06, y - r * .8, x + r, y + r * .26], fill=fill)
+    d.polygon([(x - r * .94, y), (x + r * .94, y), (x, y + r)], fill=fill)
+    d.ellipse([x - r * .62, y - r * .55, x - r * .22, y - r * .15], fill=WHITE)
 
 def bubbles(d, spots):
     for x, y, r in spots:
@@ -264,6 +271,18 @@ def draw(stage, color, face):
         else:
             bubbles(d, [(272, 372, 48), (380, 318, 58), (500, 292, 40), (736, 416, 52), (830, 540, 34),
                         (168, 690, 46), (262, 868, 62), (740, 850, 74), (880, 730, 40), (140, 480, 32)])
+    elif face == 'cinta':
+        for x in ex:
+            heart(d, x, ey, er * 1.12)
+        open_mouth(mouth - 14, 60, 72)
+    elif face == 'pusing':
+        for x in ex:
+            for k in (-1, 1):
+                d.line([(x - er * .75, ey - er * .75 * k), (x + er * .75, ey + er * .75 * k)], fill=INK, width=28)
+        d.line([(cx - 60, mouth + 20), (cx - 30, mouth), (cx, mouth + 22), (cx + 30, mouth), (cx + 60, mouth + 20)],
+               fill=INK, width=21, joint='curve')
+        for x, y, r in [(150, 300, 46), (874, 320, 40), (806, 180, 28), (214, 170, 26)]:
+            sparkle(d, x, y, r)
     else:
         if face == 'kedip':
             for x in ex:
@@ -275,6 +294,8 @@ def draw(stage, color, face):
                 d.line([(x - er * 1.12, ey + 2), (x + er * 1.12, ey + 2)], fill=INK, width=22)
         elif face == 'lirik':
             eye(ex[0] - 18, -14); eye(ex[1] - 18, -14)
+        elif face == 'kanan':
+            eye(ex[0] + 18, 14); eye(ex[1] + 18, 14)
         else:
             eye(ex[0]); eye(ex[1])
         d = ImageDraw.Draw(im)
@@ -286,6 +307,11 @@ def draw(stage, color, face):
         elif face == 'lapar':
             open_mouth(mouth - 40, 56, 96)
             drop(d, cx + 74, mouth + 62, 24, (156, 212, 255, 255))
+        elif face == 'semangat':
+            open_mouth(mouth - 24, 62, 84)
+        elif face == 'kaget':
+            d.ellipse([cx - 40, mouth - 30, cx + 40, mouth + 62], fill=INK)
+            drop(d, cx + a * .66, ey - 90, 30)
         elif face == 'ngantuk':
             d.ellipse([cx - 32, mouth - 24, cx + 32, mouth + 54], fill=INK)
         elif face == 'kotor':
@@ -300,7 +326,7 @@ def draw(stage, color, face):
             smile_w(mouth)
 
     # tangan (di depan badan)
-    up = face in ('senang', 'mandi2')
+    up = face in ('senang', 'mandi2', 'semangat', 'cinta', 'kaget')
     for side in (-1, 1):
         if face in ('makan1', 'makan2'):
             oval(im, (cx + side * 92, mouth + (132 if face == 'makan1' else 108)), 96, 120, body_c, line, side * 58)
@@ -443,7 +469,7 @@ def scene(w, h, kind):
 
 ICONS = {'makan': (240, 100, 80), 'main': (44, 176, 112), 'mandi': (44, 146, 222), 'tidur': (112, 96, 228),
          'bangun': (244, 160, 44), 'kiri': (44, 176, 112), 'kanan': (44, 146, 222),
-         'misi': (232, 158, 36), 'lemari': (226, 92, 150), 'kembali': (100, 100, 128)}
+         'tangkap': (232, 112, 60), 'lompat': (44, 146, 222), 'misi': (232, 158, 36), 'lemari': (226, 92, 150), 'kembali': (100, 100, 128)}
 
 def icon(name, size):
     n = 256
@@ -479,6 +505,15 @@ def icon(name, size):
         for k in range(8):
             t = k * math.pi / 4
             d.line([(128 + 62 * math.cos(t), 124 + 62 * math.sin(t)), (128 + 86 * math.cos(t), 124 + 86 * math.sin(t))], fill=WHITE, width=17)
+    elif name == 'tangkap':  # keranjang dan bintang
+        d.chord([52, 40, 204, 196], 0, 180, fill=WHITE)
+        d.rounded_rectangle([44, 108, 212, 134], radius=13, fill=WHITE)
+        sparkle(d, 128, 66, 40, WHITE)
+        for x in (96, 128, 160):
+            d.line([(x, 144), (x, 180)], fill=color, width=11)
+    elif name == 'lompat':
+        d.polygon([(128, 40), (60, 116), (100, 116), (100, 170), (156, 170), (156, 116), (196, 116)], fill=WHITE)
+        d.rounded_rectangle([70, 190, 186, 212], radius=11, fill=WHITE)
     elif name == 'misi':
         pts = []
         for k in range(10):
@@ -495,6 +530,52 @@ def icon(name, size):
         d.line([(128 - s * 26, 68), (128 + s * 34, 124), (128 - s * 26, 180)], fill=WHITE, width=30, joint='curve')
     return im.resize((size, size), Image.LANCZOS)
 
+FX = ['apel', 'bintang', 'hati', 'gelembung', 'awan', 'batu']
+
+def effect(name, size):
+    # benda kecil yang bergerak di layar
+    im = layer()
+    d = ImageDraw.Draw(im)
+    rgb = (96, 52, 74)
+    line = rgb + (255,)
+    if name == 'apel':
+        apple(im, d, 512, 600, 340, rgb)
+        d = ImageDraw.Draw(im)
+        d.arc([172, 260, 852, 940], 0, 360, fill=line, width=44)
+    elif name == 'bintang':
+        pts = []
+        for k in range(10):
+            t = -math.pi / 2 + k * math.pi / 5
+            r = 470 if k % 2 == 0 else 220
+            pts.append((512 + r * math.cos(t), 540 + r * math.sin(t)))
+        d.polygon(pts, fill=(255, 208, 64, 255))
+        d.line(pts + pts[:2], fill=line, width=56, joint='curve')
+        for x in (420, 604):
+            d.ellipse([x - 40, 500, x + 40, 600], fill=INK)
+    elif name == 'hati':
+        heart(d, 512, 480, 470)
+    elif name == 'gelembung':
+        bubbles(d, [(420, 580, 330), (760, 300, 190), (180, 220, 130)])
+    elif name == 'awan':  # awan hujan yang cemberut: jangan ditangkap
+        puffs = [(300, 420, 220), (520, 320, 270), (740, 430, 210), (520, 470, 230)]
+        for grow, color in [(34, line), (0, (132, 140, 178, 255))]:
+            for x, y, r in puffs:
+                d.ellipse([x - r - grow, y - r - grow, x + r + grow, y + r + grow], fill=color)
+        d.line([(330, 340), (460, 410)], fill=INK, width=48)
+        d.line([(710, 340), (580, 410)], fill=INK, width=48)
+        for x in (410, 630):
+            d.ellipse([x - 46, 430, x + 46, 530], fill=INK)
+        for x in (320, 520, 720):
+            drop(d, x, 900, 62)
+    else:  # batu
+        pts = [(90, 880), (150, 560), (360, 340), (640, 300), (860, 500), (950, 880)]
+        d.polygon(pts, fill=(156, 146, 160, 255))
+        d.polygon([(360, 340), (640, 300), (700, 520), (430, 560)], fill=(188, 180, 192, 255))
+        d.line(pts + pts[:2], fill=line, width=56, joint='curve')
+        for x in (420, 620):
+            d.ellipse([x - 38, 640, x + 38, 730], fill=INK)
+    return im.resize((size, size), Image.LANCZOS)
+
 _cache = {}
 
 def master(key):
@@ -508,10 +589,10 @@ def master(key):
             _cache[key] = egg(key[1])
     return _cache[key]
 
-def save(im, size, path, colors=128):
+def save(im, size, path, colors=96):
     im.resize((size, size), Image.LANCZOS).quantize(colors, method=Image.FASTOCTREE).save(path, optimize=True)
 
-def export(folder, pet, stage_size, button, small):
+def export(folder, pet, stage_size, button, small, item):
     os.makedirs(folder, exist_ok=True)
     for st in STAGES:
         for col in COLORS:
@@ -523,6 +604,8 @@ def export(folder, pet, stage_size, button, small):
         save(master(('egg', k)), pet, f'{folder}/telur{k}.png')
     for kind in ('siang', 'sore', 'malam'):
         scene(*stage_size, kind).save(f'{folder}/{kind}.png', optimize=True)
+    for name in FX:
+        effect(name, item).save(f'{folder}/fx_{name}.png', optimize=True)
     for name in ICONS:
         icon(name, button).save(f'{folder}/btn_{name}.png', optimize=True)
         icon(name, small).save(f'{folder}/kecil_{name}.png', optimize=True)

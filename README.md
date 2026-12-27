@@ -16,7 +16,7 @@
 
 ## Status
 
-Versi **2.0.0**
+Versi **2.1.0**
 
 - Aturan permainan punya tes otomatis, dan alur layar diuji lewat simulasi di browser.
 - File `.rpk` di-build otomatis lewat GitHub Actions.
@@ -29,11 +29,12 @@ Versi **2.0.0**
 | Menetas | Ketuk telur 3 kali |
 | Tumbuh | Bayi, lalu Anak (Lv 4), lalu Dewasa (Lv 8). Bentuknya ikut berubah |
 | Rawat | Makan, Mandi, Tidur, dan elus |
-| Mini game | Tebak daun di kiri atau kanan, 3 ronde |
+| Mini game | **Tangkap** dan **Lompat**, Moci ikut berlari, melompat, dan bereaksi |
+| Animasi | Bernapas, jalan-jalan, apel jatuh ke mulut, gelembung naik, hati saat dielus, loncat saat naik level |
 | Misi harian | Makan 2 kali, main 1 kali, mandi 1 kali. Hadiah +10 XP |
 | Lemari | Ganti aksesori dan warna badan |
 | Balon pikiran | Moci menunjukkan apa yang dia butuhkan, dan tombolnya ikut melompat |
-| Ekspresi | Berkedip, melirik, senang, lapar, mengantuk, sedih, kotor, tidur |
+| Ekspresi | Berkedip, melirik, senang, lapar, mengantuk, sedih, kotor, tidur, kaget, pusing, mata hati |
 | Pemandangan | Siang, sore, dan malam mengikuti jam |
 | Waktu nyata | Kondisi tetap berubah saat aplikasi ditutup |
 | Simpan otomatis | Progres tersimpan di perangkat |
@@ -128,10 +129,21 @@ Setelah terpasang, hubungkan lagi perangkat ke Mi Fitness. Moci muncul di daftar
 |---|---|---|---|
 | **Makan** | Kenyang +25, Bersih -5 | 2 | Kenyang 95 ke atas, atau sedang tidur |
 | **Mandi** | Bersih jadi 100 | 2 | Bersih 95 ke atas, atau sedang tidur |
-| **Main** (3 ronde) | Senang +5, ditambah 6 per tebakan benar. Energi -10, Kenyang -5 | 1, ditambah 2 per benar | Energi di bawah 15, Kenyang di bawah 10, atau sedang tidur |
+| **Main** | Senang +5, ditambah 6 per bintang hasil. Energi -10, Kenyang -5 | 1, ditambah 2 per bintang | Energi di bawah 15, Kenyang di bawah 10, atau sedang tidur |
 | **Tidur** | Energi pulih 20 per jam | - | Energi 95 ke atas |
-| **Elus** (ketuk Moci) | Senang +3, sekali per 30 detik | - | Sedang tidur |
+| **Elus** (ketuk taman) | Senang +3, sekali per 30 detik | - | Sedang tidur |
 | Geser ke kanan | Kembali, atau keluar dari layar utama | - | - |
+
+### Mini game
+
+Tekan **Main**, lalu pilih salah satu. Hasilnya 0 sampai 3 bintang.
+
+| Game | Cara main | Penilaian |
+|---|---|---|
+| **Tangkap** | Tombol Kiri dan Kanan memindahkan Moci di 3 lajur. Tangkap apel (1 poin) dan bintang (2 poin), hindari awan hujan (-1 poin). 8 benda, makin lama makin cepat | Sesuai bagian poin yang berhasil diambil |
+| **Lompat** | Tekan **Lompat!** atau ketuk taman saat batu mendekat. 6 batu, makin lama makin cepat | 1 bintang untuk tiap 2 batu yang dilewati |
+
+Geser ke kanan untuk berhenti di tengah permainan, tanpa mengurangi apa pun.
 
 Perubahan seiring waktu (nilai 0 sampai 100):
 
@@ -166,6 +178,7 @@ Menghapus aplikasi kemungkinan ikut menghapus progres. Perhitungan waktu juga me
 
 | Versi | Perubahan |
 |---|---|
+| **2.1.0** | Dua mini game baru (Tangkap dan Lompat), animasi jauh lebih hidup, ekspresi baru |
 | **2.0.0** | Menetas dari telur, tiga tahap tumbuh, warna dan aksesori, misi harian, game 3 ronde, layar Misi dan Lemari |
 | **1.2.0** | Karakter digambar ulang, latar taman dan malam, status digabung ke tombol berikon |
 | **1.1.0** | Mandi, mini game tebak daun, level dan aksesori, animasi makan dan mandi |

@@ -4,15 +4,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import art
 OUT = os.path.join(HERE, '..')
-VERSI, KODE = '2.0.0', 4
+VERSI, KODE = '2.1.0', 5
 
 DEVICES = {
     'redmi-watch6': dict(W=432, H=514, top=10, small=46, titleW=200, title=24, xpW=120, stageW=392, stageH=266,
                          pet=236, petTop=24, msg=22, cell=96, icon=70, barW=56, barH=8, label=18,
-                         lTop=20, preview=208, arrowRow=58, nameW=170, font=22, info=30),
+                         item=56, lTop=20, preview=208, arrowRow=58, nameW=170, font=22, info=30),
     'xiaomi-band11': dict(W=212, H=520, top=40, small=32, titleW=112, title=16, xpW=72, stageW=196, stageH=186,
                           pet=168, petTop=16, msg=18, cell=82, icon=50, barW=48, barH=6, label=16,
-                          lTop=32, preview=140, arrowRow=46, nameW=112, font=18, info=24),
+                          item=34, lTop=32, preview=140, arrowRow=46, nameW=112, font=18, info=24),
 }
 
 def image(cls, src, fn=None, extra=''):
@@ -39,7 +39,11 @@ def dock(name):
     normal = [row([feed, play, bath, sleep])] if name == 'redmi-watch6' else [row([feed, play]), row([bath, sleep])]
     def block(cond, rows):
         return f'      <div class="dock" if="{{{{{cond}}}}}">\n' + '\n'.join(rows) + '\n      </div>'
-    return block('adaTombol', normal) + '\n' + block('adaGame', [row([kiri, kanan])])
+    tangkap = button('onCatch', '/common/btn_tangkap.png', 'Tangkap')
+    lompat = button('onHop', '/common/btn_lompat.png', 'Lompat')
+    loncat = button('onJump', '/common/btn_lompat.png', 'Lompat!')
+    return '\n'.join([block('adaTombol', normal), block('adaPilihan', [row([tangkap, lompat])]),
+                      block('adaTangkap', [row([kiri, kanan])]), block('adaLompat', [row([loncat])])])
 
 def selector(kiri, kanan, teks):
     return f'''      <div class="pilih">
@@ -62,13 +66,19 @@ def template(name):
         </div>
         {image('kecil', '/common/kecil_lemari.png', 'onLemari', ' show="{{adaMenu}}"')}
       </div>
-      <stack class="panggung">
+      <stack class="panggung" onclick="onPanggung">
         {image('latar', '{{latar}}')}
-        <div class="pet-box">
-          <stack class="sosok {{{{goyang}}}}" onclick="onPat">
-            {image('pet', '{{badan}}')}
-            {image('pet', '{{aksesori}}')}
+        <div class="lapis">
+          <stack class="sosok" style="margin-left: {{{{px}}}}px; margin-top: {{{{py}}}}px; width: {{{{pw}}}}px; height: {{{{ph}}}}px;">
+            {image('pet', '{{badan}}', extra=' style="width: {{pw}}px; height: {{ph}}px;"')}
+            {image('pet', '{{aksesori}}', extra=' style="width: {{pw}}px; height: {{ph}}px;"')}
           </stack>
+        </div>
+        <div class="lapis">
+          {image('benda', '{{aSrc}}', extra=' show="{{adaA}}" style="margin-left: {{ax}}px; margin-top: {{ay}}px;"')}
+        </div>
+        <div class="lapis">
+          {image('benda', '{{bSrc}}', extra=' show="{{adaB}}" style="margin-left: {{bx}}px; margin-top: {{by}}px;"')}
         </div>
       </stack>
       <text class="pesan">{{{{pesan}}}}</text>
@@ -108,12 +118,10 @@ def css(name, c):
 .xp-isi {{ height: 6px; border-radius: 3px; background-color: #b9a6ff; }}
 .panggung {{ width: {c['stageW']}px; height: {c['stageH']}px; margin-top: 6px; }}
 .latar {{ width: {c['stageW']}px; height: {c['stageH']}px; }}
-.pet-box {{ width: {c['stageW']}px; height: {c['stageH']}px; flex-direction: column; align-items: center; }}
-.sosok {{ width: {c['pet']}px; height: {c['pet']}px; margin-top: {c['petTop']}px; }}
-.turun {{ margin-top: {c['petTop']+5}px; }}
-.kiri {{ margin-left: -10px; }}
-.kanan {{ margin-left: 10px; }}
-.pet {{ width: {c['pet']}px; height: {c['pet']}px; }}
+.lapis {{ width: {c['stageW']}px; height: {c['stageH']}px; align-items: flex-start; }}
+.sosok {{ width: {c['pet']}px; height: {c['pet']}px; }}
+.pet {{ width: {c['pet']}px; height: {c['pet']}px; object-fit: fill; }}
+.benda {{ width: {c['item']}px; height: {c['item']}px; }}
 .pesan {{ width: {c['W']}px; margin-top: 4px; text-align: center; font-size: {c['msg']}px; height: {c['msg']+8}px; color: #ffd76a; }}
 .dock {{ width: {c['W']}px; height: {rows*cell_h + 2}px; flex-direction: column; }}
 .baris {{ width: {c['W']}px; height: {cell_h}px; justify-content: center; }}
@@ -142,9 +150,12 @@ def build():
         src = os.path.join(root, 'src')
         shutil.rmtree(src, ignore_errors=True)
         os.makedirs(os.path.join(src, 'pages', 'index'))
-        art.export(os.path.join(src, 'common'), c['pet'], (c['stageW'], c['stageH']), c['icon'], c['small'])
+        art.export(os.path.join(src, 'common'), c['pet'], (c['stageW'], c['stageH']), c['icon'], c['small'], c['item'])
         shutil.copy(os.path.join(HERE, 'pet.js'), os.path.join(src, 'common', 'pet.js'))
-        js = script.replace('__BARW__', str(c['barW'])).replace('__XPW__', str(c['xpW']))
+        js = script
+        for key, value in dict(BARW=c['barW'], XPW=c['xpW'], STAGEW=c['stageW'], STAGEH=c['stageH'],
+                               PET=c['pet'], PETTOP=c['petTop'], ITEM=c['item']).items():
+            js = js.replace(f'__{key}__', str(value))
         page = f'{template(name)}\n\n<script>\n{js}</script>\n\n<style>\n{css(name, c)}\n</style>\n'
         open(os.path.join(src, 'pages', 'index', 'index.ux'), 'w', encoding='utf-8').write(page)
         open(os.path.join(src, 'app.ux'), 'w').write('<script>\nexport default {}\n</script>\n')

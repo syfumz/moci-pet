@@ -8,7 +8,8 @@ const PAT_COOLDOWN = 30000
 const XP_PER_LEVEL = 20
 
 export const KETUK_MENETAS = 3
-export const RONDE = 3
+export const BINTANG_MAKS = 3
+const NILAI = ['Coba lagi ya', 'Lumayan!', 'Bagus!', 'Hebat!']
 export const HADIAH_MISI = 10
 export const TARGET_MISI = { makan: 2, main: 1, mandi: 1 }
 
@@ -180,14 +181,14 @@ export function canPlay(pet, now) {
   return { ok: true, pesan: '' }
 }
 
-// benar: jumlah tebakan benar dari RONDE
-export function play(pet, now, benar) {
+// bintang: hasil permainan, 0 sampai BINTANG_MAKS
+export function play(pet, now, bintang) {
   const boleh = canPlay(pet, now)
   if (!boleh.ok) return boleh
-  pet.senang = clamp(pet.senang + 5 + benar * 6)
+  pet.senang = clamp(pet.senang + 5 + bintang * 6)
   pet.energi = clamp(pet.energi - 10)
   pet.kenyang = clamp(pet.kenyang - 5)
-  return reward(pet, now, 1 + benar * 2, 'Benar ' + benar + ' dari ' + RONDE + '!', 'misiMain')
+  return reward(pet, now, 1 + bintang * 2, NILAI[bintang], 'misiMain')
 }
 
 export function toggleSleep(pet, now) {

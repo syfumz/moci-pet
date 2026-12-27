@@ -33,9 +33,10 @@ function node(n) {
     const v = fill(a.value)
     if (a.name === 'src') el.src = SRC + v
     else if (a.name === 'onclick') { if (typeof vm[v] !== 'function') throw new Error('fungsi tidak ada: ' + v); el.dataset.click = v; el.onclick = (e) => { e.stopPropagation(); vm[v](); paint() } }
-    else if (a.name === 'show') { if (v !== 'true') el.style.display = 'none' }
+    else if (a.name === 'show') el.dataset.show = v
     else if (a.name !== 'onswipe') el.setAttribute(a.name, v)
   }
+  if (el.dataset.show === 'false') el.style.display = 'none'
   for (const c of n.childNodes) { const x = node(c); if (x) el.appendChild(x) }
   return el
 }
@@ -103,30 +104,59 @@ def flow(browser, dev):
     shots['telur'] = shot(page, dev)
     assert ev('!document.querySelector("[data-click=onFeed]")')
     for _ in range(3):
-        click('onPat')
+        click('onPanggung')
     assert saved()['ketuk'] == 3 and ev('LOG.vibrate.at(-1)') == 'long'
-    ev('frames_(8)')
+    ev('frames_(26)')
 
     # rawat
     ev('vm.pet.kenyang = 40; vm.pet.bersih = 50; paint()')
     click('onFeed')
-    assert saved()['kenyang'] == 65 and '_makan' in ev('vm.badan')
+    ev('frames_(3)')
+    assert saved()['kenyang'] == 65 and ev('vm.adaA') and 'apel' in ev('vm.aSrc')
+    shots['apel'] = shot(page, dev)
+    ev('frames_(6)')
+    assert '_makan' in ev('vm.badan')
     shots['makan'] = shot(page, dev)
-    ev('frames_(8)')
+    ev('frames_(26)')
     click('onBath')
+    ev('frames_(5)')
     assert saved()['bersih'] == 100 and '_mandi' in ev('vm.badan')
     shots['mandi'] = shot(page, dev)
-    ev('frames_(8)')
+    ev('frames_(26)')
 
-    # game 3 ronde
+    # game tangkap: pemain yang menghindari awan dapat hasil penuh
     click('onPlay')
     assert ev('!document.querySelector("[data-click=onFeed]")')
-    shots['game'] = shot(page, dev)
-    for k in range(3):
-        click('onKiri' if k % 2 else 'onKanan')
-    assert ev('vm.pesan').startswith('Benar ') or 'XP' in ev('vm.pesan') or 'level' in ev('vm.pesan')
-    assert saved()['misiMain'] == 1
-    ev('frames_(8)')
+    shots['pilih'] = shot(page, dev)
+    click('onCatch')
+    for _ in range(400):
+        if ev('!vm.g'):
+            break
+        ev('(() => { const g = vm.g; const mau = g.jenisBenda === "awan" ? (g.lajurBenda + 1) % 3 : g.lajurBenda; if (mau < g.lajur) vm.onKiri(); else if (mau > g.lajur) vm.onKanan(); frames_(1) })()')
+        if 'game' not in shots and ev('!!vm.g && vm.g.t === 7 && vm.g.ke > 0'):
+            shots['game'] = shot(page, dev)
+    assert ev('!vm.g')
+    pesan = ev('vm.pesan')
+    assert pesan == 'Hebat!' or 'level' in pesan or 'XP' in pesan, pesan
+    assert saved()['misiMain'] == 1 and ev('vm.aksi') in ('menang', 'pesta')
+    ev('frames_(26)')
+
+    # game lompat: lompat saat batu mendekat = lolos, diam saja = kena semua
+    for pintar in (True, False):
+        ev('vm.pet.energi = 90; vm.pet.kenyang = 70')
+        click('onPlay'); click('onHop')
+        terbanyak = 0
+        for _ in range(600):
+            if ev('!vm.g'):
+                break
+            terbanyak = max(terbanyak, ev('vm.g.skor'))
+            if pintar:
+                ev('(() => { const g = vm.g; const d = vm.posisiBatu() + BENDA / 2 - (LEBAR / 2 + vm.x); if (g.t >= 0 && d > 0 && d < KECIL * 0.24 + LEBAR / 9) vm.onJump() })()')
+                if 'lompat' not in shots and ev('vm.g.lompat === 2'):
+                    shots['lompat'] = shot(page, dev)
+            ev('frames_(1)')
+        assert terbanyak >= 5 if pintar else terbanyak == 0, (dev, pintar, terbanyak)
+        ev('frames_(26)')
 
     # misi
     click('onMisi')
@@ -149,13 +179,13 @@ def flow(browser, dev):
     assert ev('vm.layar') == 'rumah' and ev('LOG.exit') == 0
 
     # tidur, lalu butuh mandi
-    ev('frames_(8); vm.pet.energi = 30; paint()')
+    ev('frames_(26); vm.pet.energi = 30; paint()')
     click('onSleep')
-    ev('frames_(8)')
+    ev('frames_(26)')
     assert '_tidur' in ev('vm.badan') and 'malam' in ev('vm.latar')
     shots['tidur'] = shot(page, dev)
     click('onSleep')
-    ev('vm.pet.bersih = 10; vm.pet.energi = 80; vm.pet.xp = 70; vm.pet.warna = "putih"; vm.pet.aksesori = "topi"; window.NOW += 8 * 3600000; vm.pet.update = window.NOW; frames_(8)')
+    ev('vm.pet.bersih = 10; vm.pet.energi = 80; vm.pet.xp = 70; vm.pet.warna = "putih"; vm.pet.aksesori = "topi"; window.NOW += 8 * 3600000; vm.pet.update = window.NOW; frames_(26)')
     assert '_kotor' in ev('vm.badan')
     shots['butuh'] = shot(page, dev)
     ev('vm.onSwipe({direction: "right"})')
@@ -171,12 +201,12 @@ if __name__ == '__main__':
         rows = []
         for dev in RADIUS:
             s = flow(b, dev)
-            rows.append('<div>' + ''.join(s[k] for k in ['telur', 'makan', 'mandi', 'game']) + '</div>')
-            rows.append('<div>' + ''.join(s[k] for k in ['misi', 'lemari', 'tidur', 'butuh']) + '</div>')
+            rows.append('<div>' + ''.join(s[k] for k in ['telur', 'apel', 'makan', 'mandi', 'pilih']) + '</div>')
+            rows.append('<div>' + ''.join(s[k] for k in ['game', 'lompat', 'lemari', 'tidur', 'butuh']) + '</div>')
         tmp = pathlib.Path(tempfile.mkdtemp()) / 'grid.html'
         tmp.write_text('<style>body{margin:0;background:#d9d9de}#g{display:flex;flex-direction:column;gap:24px;padding:24px;width:max-content}'
                        '#g div{display:flex;gap:24px}</style><div id="g">' + ''.join(rows) + '</div>')
-        pg = b.new_page(viewport={'width': 1900, 'height': 2200})
+        pg = b.new_page(viewport={'width': 2400, 'height': 2200})
         pg.goto(tmp.as_uri())
         pg.locator('#g').screenshot(path=str(ROOT / 'docs/preview.png'))
         b.close()

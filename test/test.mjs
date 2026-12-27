@@ -24,7 +24,7 @@ assert.ok(P.pat(p, T + 40000).ok); assert.equal(P.pat(p, T + 41000).ok, false)
 
 // game: makin banyak benar, makin besar hadiah
 const a = hatched(), b = hatched(); a.senang = b.senang = 40
-P.play(a, T, 3); P.play(b, T, 0); assert.equal(a.senang, 63); assert.equal(b.senang, 45); assert.equal(a.xp, 7); assert.equal(b.xp, 1)
+assert.equal(P.play(a, T, 3).pesan, 'Hebat!'); P.play(b, T, 0); assert.equal(a.senang, 63); assert.equal(b.senang, 45); assert.equal(a.xp, 7); assert.equal(b.xp, 1)
 
 // level dan tahap
 p = hatched(); assert.equal(P.stage(p).id, 'bayi')
