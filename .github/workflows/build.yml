@@ -42,3 +42,27 @@ jobs:
           name: moci-${{ matrix.device }}
           path: ${{ matrix.device }}/dist/*.rpk
           if-no-files-found: error
+
+  # Rilis baru dibuat sekali untuk tiap nomor versi, dengan nama file yang tetap
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: hasil
+      - name: Buat rilis untuk versi baru
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versi=$(node -p "require('./redmi-watch6/src/manifest.json').versionName")
+          if gh release view "v$versi" >/dev/null 2>&1; then echo "v$versi sudah ada"; exit 0; fi
+          mkdir rilis
+          cp hasil/moci-redmi-watch6/*.rpk rilis/moci-redmi-watch6.rpk
+          cp hasil/moci-xiaomi-band11/*.rpk rilis/moci-xiaomi-band11.rpk
+          gh release create "v$versi" rilis/*.rpk --target "$GITHUB_SHA" --title "Moci $versi" \
+            --notes "File .rpk untuk Redmi Watch 6 dan Xiaomi Band 11. Belum diuji di perangkat asli. Cara pasang ada di README."

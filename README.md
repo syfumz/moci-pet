@@ -16,7 +16,7 @@
 
 ## Status
 
-Versi **2.2.0**
+Versi **2.3.0**
 
 - Aturan permainan punya tes otomatis, dan alur layar diuji lewat simulasi di browser.
 - File `.rpk` di-build otomatis lewat GitHub Actions.
@@ -29,11 +29,13 @@ Versi **2.2.0**
 | Menetas | Ketuk telur 3 kali |
 | Tumbuh | Bayi, lalu Anak (Lv 4), lalu Dewasa (Lv 8). Bentuknya ikut berubah |
 | Rawat | Makan (apel, kue, atau susu), Mandi, Tidur, dan elus |
-| Mini game | **Tangkap** dan **Lompat**, Moci ikut berlari, melompat, dan bereaksi |
+| Mini game | **Tangkap**, **Lompat**, dan **Ingat**, Moci ikut bergerak dan bereaksi |
+| Koin dan toko | Kumpulkan koin, beli latar Pantai, Salju, atau Angkasa |
+| Prestasi | 8 target dengan hadiah koin |
 | Animasi | Berkedip, jalan-jalan, apel jatuh ke mulut, gelembung naik, hati saat dielus, loncat saat naik level |
 | Misi harian | Makan 2 kali, main 1 kali, mandi 1 kali. Hadiah +10 XP |
 | Bonus beruntun | Buka tiap hari untuk bonus XP, makin lama makin besar (maksimal +5) |
-| Rekor | Skor terbaik Tangkap dan Lompat tersimpan |
+| Rekor | Skor terbaik ketiga game tersimpan |
 | Pengaturan | Mode hemat dan getar bisa dinyalakan atau dimatikan |
 | Lemari | Ganti aksesori dan warna badan |
 | Balon pikiran | Moci menunjukkan apa yang dia butuhkan, dan tombolnya ikut melompat |
@@ -68,8 +70,8 @@ Level naik setiap 20 XP.
 | Main | Mini game | Senang |
 | Mandi | Memandikan | Bersih |
 | Tidur / Bangun | Tidur atau bangun | Energi |
-| Bintang (kiri atas) | Misi harian, angka status, rekor. Tombol gerigi di sana membuka Pengaturan | - |
-| Kaus (kanan atas) | Lemari | - |
+| Bintang (kiri atas) | Misi harian, angka status, koin. Di bawahnya ada Prestasi (piala) dan Pengaturan (gerigi) | - |
+| Kaus (kanan atas) | Lemari. Tombol tas di bawahnya membuka Toko | - |
 
 Bar berwarna hijau (aman), kuning (di bawah 60), atau merah (di bawah 30). Bar tipis di bawah level adalah XP menuju level berikutnya.
 
@@ -104,14 +106,14 @@ Firmware **versi global** mungkin menolak pemasangan aplikasi pihak ketiga. Cek 
 
 ## Cara install
 
-### Cara mudah: unduh hasil build
+### Cara mudah: unduh file rilis
 
-1. Masuk ke akun GitHub, lalu buka tab [**Actions > Build RPK**](https://github.com/syfumz/moci-pet/actions/workflows/build.yml).
-2. Klik proses paling atas yang bertanda centang hijau.
-3. Di bagian **Artifacts**, unduh `moci-redmi-watch6` atau `moci-xiaomi-band11`.
-4. Ekstrak ZIP-nya untuk mendapatkan file `.rpk`, lalu lanjut ke [Pasang ke perangkat](#pasang-ke-perangkat).
+Unduh langsung versi terbaru, tanpa perlu masuk akun:
 
-Artifact GitHub kedaluwarsa setelah beberapa waktu (standarnya 90 hari). Kalau sudah hilang, build sendiri.
+- [**Redmi Watch 6** (`moci-redmi-watch6.rpk`)](https://github.com/syfumz/moci-pet/releases/latest/download/moci-redmi-watch6.rpk)
+- [**Xiaomi Band 11** (`moci-xiaomi-band11.rpk`)](https://github.com/syfumz/moci-pet/releases/latest/download/moci-xiaomi-band11.rpk)
+
+Lalu lanjut ke [Pasang ke perangkat](#pasang-ke-perangkat). Versi lama ada di halaman [Releases](https://github.com/syfumz/moci-pet/releases).
 
 ### Build sendiri
 
@@ -165,6 +167,26 @@ Setelah terpasang, hubungkan lagi perangkat ke Mi Fitness. Moci muncul di daftar
 
 Ketiganya ditolak kalau Kenyang sudah 95 ke atas.
 
+### Koin, toko, dan prestasi
+
+| Sumber koin | Jumlah |
+|---|---|
+| Mini game | 5 per bintang |
+| Misi harian selesai | 20 |
+| Bonus beruntun | 2 per hari beruntun, maksimal 10 |
+| Prestasi | 10 sampai 50, sekali saja |
+
+| Latar | Harga |
+|---|---|
+| Taman | Gratis |
+| Pantai | 60 |
+| Salju | 100 |
+| Angkasa | 150 |
+
+Prestasi: menjadi Anak, menjadi Dewasa, beruntun 7 hari, skor Tangkap 8, lolos 6 batu, menang 5 ronde Ingat, 5 misi harian, dan punya semua latar. Kalau kamu memperbarui dari versi lama, prestasi yang sudah terpenuhi langsung diberi koin.
+
+Mode hemat selalu memakai latar hitam, apa pun latar yang dipilih.
+
 ### Mini game
 
 Tekan **Main**, lalu pilih salah satu. Hasilnya 0 sampai 3 bintang.
@@ -173,6 +195,7 @@ Tekan **Main**, lalu pilih salah satu. Hasilnya 0 sampai 3 bintang.
 |---|---|---|
 | **Tangkap** | Tombol Kiri dan Kanan memindahkan Moci di 3 lajur. Tangkap apel (1 poin) dan bintang (2 poin), hindari awan hujan (-1 poin). 8 benda, makin lama makin cepat | Sesuai bagian poin yang berhasil diambil |
 | **Lompat** | Tekan **Lompat!** atau ketuk taman saat batu mendekat. 6 batu, makin lama makin cepat | 1 bintang untuk tiap 2 batu yang dilewati |
+| **Ingat** | Moci bergerak ke kiri atau kanan. Ulangi urutannya dengan tombol Kiri dan Kanan. 5 ronde, dari 3 gerakan sampai 7. Salah sekali, permainan selesai; tidak dijawab 20 detik juga selesai | 3 bintang untuk 5 ronde, 2 untuk 4, 1 untuk 2 atau 3 |
 
 Geser ke kanan untuk berhenti di tengah permainan, tanpa mengurangi apa pun.
 
@@ -209,6 +232,7 @@ Menghapus aplikasi kemungkinan ikut menghapus progres. Perhitungan waktu juga me
 
 | Versi | Perubahan |
 |---|---|
+| **2.3.0** | Koin dan toko latar, game Ingat, prestasi, unduhan lewat GitHub Release |
 | **2.2.0** | Jauh lebih hemat baterai, mode hemat, pilihan makanan, bonus beruntun, rekor game, pengaturan |
 | **2.1.0** | Dua mini game baru (Tangkap dan Lompat), animasi jauh lebih hidup, ekspresi baru |
 | **2.0.0** | Menetas dari telur, tiga tahap tumbuh, warna dan aksesori, misi harian, game 3 ronde, layar Misi dan Lemari |

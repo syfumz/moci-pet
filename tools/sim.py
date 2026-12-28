@@ -186,9 +186,27 @@ def flow(browser, dev):
         assert saved()['rekorLompat'] >= 5
         ev('frames_(26)')
 
+    # game ingat: jawab benar = 5 ronde, salah atau didiamkan = selesai
+    for cara in ('benar', 'salah', 'diam'):
+        ev('vm.pet.energi = 90; vm.pet.kenyang = 70')
+        click('onPlay'); click('onRecall')
+        for _ in range(900):
+            if ev('!vm.g'):
+                break
+            if 'ingat' not in shots and ev('vm.g.fase === "lihat" && vm.g.t === 1'):
+                shots['ingat'] = shot(page, dev)
+            if cara == 'benar':
+                ev('if (vm.menungguJawaban()) vm.g.urutan[vm.g.i] < 0 ? vm.onKiri() : vm.onKanan()')
+            elif cara == 'salah':
+                ev('if (vm.menungguJawaban()) vm.g.urutan[vm.g.i] < 0 ? vm.onKanan() : vm.onKiri()')
+            ev('frames_(1)')
+        assert ev('!vm.g'), (dev, cara)
+        assert saved()['rekorIngat'] == 5, (dev, cara, saved()['rekorIngat'])
+        ev('frames_(26)')
+
     # misi
     click('onMisi')
-    assert 'Makan  2/2' == ev('vm.misiMakan')
+    assert 'Makan  2/2' == ev('vm.misiMakan') and saved()['koin'] > 0
     shots['misi'] = shot(page, dev)
 
     # pengaturan: mode hemat dan getar
@@ -204,6 +222,36 @@ def flow(browser, dev):
     ev('frames_(26)')
     shots['hemat'] = shot(page, dev)
     ev('vm.pet.hemat = false; vm.pet.getar = true; paint()')
+
+    # prestasi
+    click('onMisi'); click('onPrestasi')
+    assert 'selesai' in ev('vm.p5') and ev('vm.c5') == 'emas' and ev('vm.c1') == 'redup'
+    shots['prestasi'] = shot(page, dev)
+    click('onBack'); click('onBack')
+    assert ev('vm.layar') == 'rumah'
+
+    # toko: koin kurang, beli, pakai
+    ev('vm.pet.koin = 10')
+    click('onLemari'); click('onToko')
+    click('onTemaKanan'); click('onBeli')
+    assert saved()['tema'] == 'taman' and ev('vm.tokoInfo') == 'Koin kurang'
+    ev('vm.pet.koin = 400')
+    for tema in ('pantai', 'salju', 'angkasa'):
+        click('onBeli')
+        assert saved()['tema'] == tema and ev('vm.tokoTombol') == 'Dipakai', (tema, saved()['tema'])
+        ev('frames_(30)')
+        if tema == 'pantai':
+            shots['toko'] = shot(page, dev)
+        click('onBack'); click('onBack')
+        assert tema in ev('vm.latar')
+        ev('frames_(30)')
+        shots[tema] = shot(page, dev)
+        click('onLemari'); click('onToko')
+        if tema != 'angkasa':
+            click('onTemaKanan')
+    assert saved()['koin'] == 400 - 60 - 100 - 150 + 50 and 'latar' in saved()['capai']
+    click('onBack'); click('onBack')
+    ev('vm.pet.tema = "taman"; paint()')
 
     # lemari: yang terkunci hanya bisa diintip
     ev('vm.pet.xp = 40; paint()')
@@ -258,6 +306,7 @@ if __name__ == '__main__':
             s = flow(b, dev)
             rows.append('<div>' + ''.join(s[k] for k in ['telur', 'makanan', 'apel', 'makan', 'mandi', 'pilih', 'game']) + '</div>')
             rows.append('<div>' + ''.join(s[k] for k in ['lompat', 'misi', 'atur', 'hemat', 'lemari', 'tidur', 'butuh']) + '</div>')
+            rows.append('<div>' + ''.join(s[k] for k in ['ingat', 'prestasi', 'toko', 'pantai', 'salju', 'angkasa']) + '</div>')
         tmp = pathlib.Path(tempfile.mkdtemp()) / 'grid.html'
         tmp.write_text('<style>body{margin:0;background:#d9d9de}#g{display:flex;flex-direction:column;gap:24px;padding:24px;width:max-content}'
                        '#g div{display:flex;gap:24px}</style><div id="g">' + ''.join(rows) + '</div>')

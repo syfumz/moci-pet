@@ -4,15 +4,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import art
 OUT = os.path.join(HERE, '..')
-VERSI, KODE = '2.2.0', 6
+VERSI, KODE = '2.3.0', 7
 
 DEVICES = {
     'redmi-watch6': dict(W=432, H=514, top=10, small=46, titleW=200, title=24, xpW=120, stageW=392, stageH=266,
                          pet=236, petTop=24, msg=22, cell=96, icon=70, barW=56, barH=8, label=18,
-                         item=56, tombolW=300, lTop=20, preview=208, arrowRow=58, nameW=170, font=22, info=30),
+                         item=56, tombolW=300, tokoW=300, tokoH=204, tokoPet=180, lTop=20, preview=208, arrowRow=58, nameW=170, font=22, info=30),
     'xiaomi-band11': dict(W=212, H=520, top=40, small=32, titleW=112, title=16, xpW=72, stageW=196, stageH=186,
                           pet=168, petTop=16, msg=18, cell=82, icon=50, barW=48, barH=6, label=16,
-                          item=34, tombolW=188, lTop=32, preview=140, arrowRow=46, nameW=112, font=18, info=24),
+                          item=34, tombolW=188, tokoW=160, tokoH=152, tokoPet=128, lTop=32, preview=140, arrowRow=46, nameW=112, font=18, info=24),
 }
 
 def image(cls, src, fn=None, extra=''):
@@ -42,13 +42,15 @@ def dock(name):
     tangkap = button('onCatch', '/common/btn_tangkap.png', 'Tangkap')
     lompat = button('onHop', '/common/btn_lompat.png', 'Lompat')
     loncat = button('onJump', '/common/btn_lompat.png', 'Lompat!')
+    ingat = button('onRecall', '/common/btn_ingat.png', 'Ingat')
+    permainan = [row([tangkap, lompat, ingat])] if name == 'redmi-watch6' else [row([tangkap, lompat]), row([ingat])]
     apel = button('onApel', '/common/btn_makan.png', 'Apel')
     kue = button('onKue', '/common/btn_kue.png', 'Kue')
     susu = button('onSusu', '/common/btn_susu.png', 'Susu')
     makanan = [row([apel, kue, susu])] if name == 'redmi-watch6' else [row([apel, kue]), row([susu])]
     return '\n'.join([block('adaTombol', normal), block('adaMakanan', makanan),
-                      block('adaPilihan', [row([tangkap, lompat])]),
-                      block('adaTangkap', [row([kiri, kanan])]), block('adaLompat', [row([loncat])])])
+                      block('adaPilihan', permainan),
+                      block('adaArah', [row([kiri, kanan])]), block('adaLompat', [row([loncat])])])
 
 def selector(kiri, kanan, teks):
     return f'''      <div class="pilih">
@@ -59,8 +61,9 @@ def selector(kiri, kanan, teks):
 
 def template(name):
     misi = '\n'.join(f'      <text class="info">{{{{{k}}}}}</text>' for k in ('misiMakan', 'misiMain', 'misiMandi'))
-    keys = ('infoAtas', 'infoBawah', 'infoBeruntun', 'infoTangkap', 'infoLompat', 'infoUmur')
+    keys = ('infoAtas', 'infoBawah', 'infoBeruntun', 'infoKoin', 'infoUmur')
     info = '\n'.join(f'      <text class="info redup">{{{{{k}}}}}</text>' for k in keys)
+    prestasi = '\n'.join(f'      <text class="info {{{{c{i}}}}}">{{{{p{i}}}}}</text>' for i in range(8))
     return f'''<template>
   <div class="page" onswipe="onSwipe">
     <div class="layar" if="{{{{rumah}}}}">
@@ -97,6 +100,7 @@ def template(name):
 {info}
       <div class="bawah">
         {image('kecil', '/common/kecil_kembali.png', 'onBack')}
+        {image('kecil jarak', '/common/kecil_piala.png', 'onPrestasi')}
         {image('kecil jarak', '/common/kecil_atur.png', 'onAtur')}
       </div>
     </div>
@@ -116,6 +120,30 @@ def template(name):
       <text class="hadiah">{{{{kunci}}}}</text>
 {selector('onAksKiri', 'onAksKanan', '{{namaAksesori}}')}
 {selector('onWarnaKiri', 'onWarnaKanan', '{{namaWarna}}')}
+      <div class="bawah">
+        {image('kecil', '/common/kecil_kembali.png', 'onBack')}
+        {image('kecil jarak', '/common/kecil_toko.png', 'onToko')}
+      </div>
+    </div>
+    <div class="layar" if="{{{{diToko}}}}">
+      <text class="kepala lemari">{{{{tokoJudul}}}}</text>
+      <stack class="etalase">
+        {image('etalase-latar', '{{tokoLatar}}')}
+        <div class="etalase-isi">
+          <stack class="etalase-moci">
+            {image('etalase-img', '{{cobaBadan}}')}
+            {image('etalase-img', '{{cobaAksesori}}')}
+          </stack>
+        </div>
+      </stack>
+{selector('onTemaKiri', 'onTemaKanan', '{{tokoNama}}')}
+      <text class="hadiah">{{{{tokoInfo}}}}</text>
+      <div class="tombol beli" onclick="onBeli"><text class="tteks">{{{{tokoTombol}}}}</text></div>
+      {image('kecil kembali', '/common/kecil_kembali.png', 'onBack')}
+    </div>
+    <div class="layar" if="{{{{diPrestasi}}}}">
+      <text class="kepala">{{{{prestasiJudul}}}}</text>
+{prestasi}
       {image('kecil kembali', '/common/kecil_kembali.png', 'onBack')}
     </div>
   </div>
@@ -162,7 +190,14 @@ def css(name, c):
 .jarak {{ margin-left: 24px; }}
 .tombol {{ width: {c['tombolW']}px; height: {c['font']+30}px; margin-top: 16px; border-radius: {(c['font']+30)//2}px; background-color: #24223a; justify-content: center; align-items: center; }}
 .tteks {{ width: {c['tombolW']}px; text-align: center; font-size: {c['font']}px; color: #ffffff; }}
-.kecil-teks {{ margin-top: 4px; font-size: {c['label']}px; }}'''
+.kecil-teks {{ margin-top: 4px; font-size: {c['label']}px; }}
+.emas {{ color: #ffd76a; }}
+.etalase {{ width: {c['tokoW']}px; height: {c['tokoH']}px; }}
+.etalase-latar {{ width: {c['tokoW']}px; height: {c['tokoH']}px; object-fit: fill; }}
+.etalase-isi {{ width: {c['tokoW']}px; height: {c['tokoH']}px; justify-content: center; align-items: flex-end; }}
+.etalase-moci {{ width: {c['tokoPet']}px; height: {c['tokoPet']}px; }}
+.etalase-img {{ width: {c['tokoPet']}px; height: {c['tokoPet']}px; object-fit: fill; }}
+.beli {{ margin-top: 4px; }}'''
 
 def build():
     script = open(os.path.join(HERE, 'page.js'), encoding='utf-8').read()

@@ -71,4 +71,21 @@ assert.ok(P.rekor(p, 'Lompat', 1)); assert.deepEqual([p.rekorTangkap, p.rekorLom
 const v21 = hatched(); for (const k of ['beruntun', 'kunjung', 'rekorTangkap', 'rekorLompat', 'hemat', 'getar']) delete v21[k]
 const v22 = P.parse(JSON.stringify(v21))
 assert.deepEqual([v22.beruntun, v22.kunjung, v22.rekorTangkap, v22.hemat, v22.getar], [0, '', 0, false, true])
+// koin dan toko latar
+p = hatched(); assert.equal(p.koin, 0); assert.equal(P.play(p, T, 3).koin, 15); assert.equal(p.koin, 15)
+assert.equal(P.beli(p, 'pantai').pesan, 'Koin kurang'); assert.equal(p.tema, 'taman')
+p.koin = 70; assert.equal(P.beli(p, 'pantai').pesan, 'Terbeli!'); assert.deepEqual([p.koin, p.tema], [10, 'pantai'])
+assert.equal(P.beli(p, 'taman').pesan, 'Dipakai'); assert.equal(P.beli(p, 'pantai').pesan, 'Dipakai'); assert.equal(p.koin, 10)
+assert.equal(P.beli(p, 'x').ok, false); assert.ok(P.punya(p, 'pantai')); assert.equal(P.punya(p, 'salju'), false)
+assert.equal(P.parse(JSON.stringify({ ...p, tema: 'salju' })).tema, 'taman') // belum dibeli
+
+// misi memberi koin
+p = hatched(); p.kenyang = 10; p.bersih = 10; P.feed(p, T); P.feed(p, T); P.bath(p, T); P.play(p, T, 0)
+assert.deepEqual([p.koin, p.misiSelesai], [20, 1])
+
+// prestasi: hadiah hanya sekali
+p = hatched(); assert.equal(P.cekPrestasi(p), 0)
+p.xp = 60; p.rekorTangkap = 8; assert.equal(P.cekPrestasi(p), 30); assert.equal(P.cekPrestasi(p), 0); assert.equal(p.koin, 30)
+assert.ok(P.tercapai(p, 'anak')); assert.equal(P.tercapai(p, 'dewasa'), false)
+p.punya = 'taman,pantai,salju,angkasa'; assert.equal(P.cekPrestasi(p), 50)
 console.log('semua tes logika lulus')

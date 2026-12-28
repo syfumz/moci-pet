@@ -80,9 +80,14 @@
             <div class="kosong"></div>
             <text class="label">Lompat</text>
           </div>
+          <div class="sel" onclick="onRecall">
+            <image class="ikon" src="/common/btn_ingat.png"></image>
+            <div class="kosong"></div>
+            <text class="label">Ingat</text>
+          </div>
         </div>
       </div>
-      <div class="dock" if="{{adaTangkap}}">
+      <div class="dock" if="{{adaArah}}">
         <div class="baris">
           <div class="sel" onclick="onKiri">
             <image class="ikon" src="/common/btn_kiri.png"></image>
@@ -115,11 +120,11 @@
       <text class="info redup">{{infoAtas}}</text>
       <text class="info redup">{{infoBawah}}</text>
       <text class="info redup">{{infoBeruntun}}</text>
-      <text class="info redup">{{infoTangkap}}</text>
-      <text class="info redup">{{infoLompat}}</text>
+      <text class="info redup">{{infoKoin}}</text>
       <text class="info redup">{{infoUmur}}</text>
       <div class="bawah">
         <image class="kecil" src="/common/kecil_kembali.png" onclick="onBack"></image>
+        <image class="kecil jarak" src="/common/kecil_piala.png" onclick="onPrestasi"></image>
         <image class="kecil jarak" src="/common/kecil_atur.png" onclick="onAtur"></image>
       </div>
     </div>
@@ -147,6 +152,41 @@
         <text class="nama">{{namaWarna}}</text>
         <image class="kecil" src="/common/kecil_kanan.png" onclick="onWarnaKanan"></image>
       </div>
+      <div class="bawah">
+        <image class="kecil" src="/common/kecil_kembali.png" onclick="onBack"></image>
+        <image class="kecil jarak" src="/common/kecil_toko.png" onclick="onToko"></image>
+      </div>
+    </div>
+    <div class="layar" if="{{diToko}}">
+      <text class="kepala lemari">{{tokoJudul}}</text>
+      <stack class="etalase">
+        <image class="etalase-latar" src="{{tokoLatar}}"></image>
+        <div class="etalase-isi">
+          <stack class="etalase-moci">
+            <image class="etalase-img" src="{{cobaBadan}}"></image>
+            <image class="etalase-img" src="{{cobaAksesori}}"></image>
+          </stack>
+        </div>
+      </stack>
+      <div class="pilih">
+        <image class="kecil" src="/common/kecil_kiri.png" onclick="onTemaKiri"></image>
+        <text class="nama">{{tokoNama}}</text>
+        <image class="kecil" src="/common/kecil_kanan.png" onclick="onTemaKanan"></image>
+      </div>
+      <text class="hadiah">{{tokoInfo}}</text>
+      <div class="tombol beli" onclick="onBeli"><text class="tteks">{{tokoTombol}}</text></div>
+      <image class="kecil kembali" src="/common/kecil_kembali.png" onclick="onBack"></image>
+    </div>
+    <div class="layar" if="{{diPrestasi}}">
+      <text class="kepala">{{prestasiJudul}}</text>
+      <text class="info {{c0}}">{{p0}}</text>
+      <text class="info {{c1}}">{{p1}}</text>
+      <text class="info {{c2}}">{{p2}}</text>
+      <text class="info {{c3}}">{{p3}}</text>
+      <text class="info {{c4}}">{{p4}}</text>
+      <text class="info {{c5}}">{{p5}}</text>
+      <text class="info {{c6}}">{{p6}}</text>
+      <text class="info {{c7}}">{{p7}}</text>
       <image class="kecil kembali" src="/common/kecil_kembali.png" onclick="onBack"></image>
     </div>
   </div>
@@ -159,7 +199,7 @@ import app from '@system.app'
 import {
   SAVE_KEY, BINTANG_MAKS, HADIAH_MISI, TARGET_MISI, AKSESORI, WARNA, newPet, isEgg, tick, crack, canFeed, feed, bath,
   canPlay, play, toggleSleep, pat, mood, ageDays, level, xpProgress, stage, unlocked, equip, resetMission, parse,
-  visit, rekor
+  visit, rekor, TEMA, PRESTASI, beli, punya, kemajuan, tercapai, cekPrestasi
 } from '../../common/pet.js'
 
 const BAR_WIDTH = 56
@@ -181,6 +221,9 @@ const NAPAS = [0, 1, 2, 3, 3, 2, 1, 0, -1, -1, -1, 0]
 const LOMPATAN = [0.35, 0.62, 0.8, 0.86, 0.8, 0.62, 0.35]
 const JUMLAH_TANGKAP = 8
 const JUMLAH_LOMPAT = 6
+const JUMLAH_INGAT = 5 // ronde
+const LANGKAH_INGAT = 6 // frame per arah yang diperlihatkan
+const BATAS_JAWAB = 20000 // tidak dijawab selama ini: permainan selesai
 const KATA = {
   biasa: 'Halo!', senang: 'Aku senang!', lapar: 'Aku lapar...',
   ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...', kotor: 'Mandiin aku'
@@ -197,14 +240,19 @@ function langit(pet, now) {
   return jam >= 16 ? 'sore' : 'siang'
 }
 
+function namaLatar(tema, waktu) {
+  if (tema === 'angkasa') return tema
+  return tema === 'taman' ? waktu : tema + '_' + waktu
+}
+
 function acak(n) {
   return Math.floor(Math.random() * n)
 }
 
 export default {
   private: {
-    rumah: true, diMisi: false, diLemari: false, diAtur: false,
-    adaMenu: false, adaTombol: false, adaPilihan: false, adaTangkap: false, adaLompat: false, adaMakanan: false,
+    rumah: true, diMisi: false, diLemari: false, diAtur: false, diToko: false, diPrestasi: false,
+    adaMenu: false, adaTombol: false, adaPilihan: false, adaArah: false, adaLompat: false, adaMakanan: false,
     judul: 'Moci', xpW: 0, latar: '/common/siang.png',
     badan: '/common/telur0.png', aksesori: '/common/a_bayi_polos.png', pesan: 'Memuat...',
     px: 0, py: 0, pw: 1, ph: 1,
@@ -216,7 +264,10 @@ export default {
     hopMakan: '', hopMain: '', hopMandi: '', hopTidur: '',
     misiMakan: '', misiMain: '', misiMandi: '', misiHadiah: '',
     infoAtas: '', infoBawah: '', infoBeruntun: '', infoTangkap: '', infoLompat: '', infoUmur: '',
-    teksHemat: '', teksGetar: '',
+    teksHemat: '', teksGetar: '', infoKoin: '',
+    tokoJudul: '', tokoLatar: '/common/siang.png', tokoNama: '', tokoInfo: '', tokoTombol: '',
+    p0: '', p1: '', p2: '', p3: '', p4: '', p5: '', p6: '', p7: '',
+    c0: '', c1: '', c2: '', c3: '', c4: '', c5: '', c6: '', c7: '', prestasiJudul: '',
     cobaBadan: '/common/telur0.png', cobaAksesori: '/common/a_bayi_polos.png',
     namaAksesori: '', namaWarna: '', kunci: ''
   },
@@ -275,10 +326,11 @@ export default {
   start() {
     this.stop()
     const bonus = visit(this.pet, Date.now())
-    if (bonus) {
-      this.pesan = bonus.pesan
+    const koin = isEgg(this.pet) ? 0 : cekPrestasi(this.pet)
+    if (bonus || koin) {
+      this.pesan = koin ? 'Prestasi! +' + koin + ' koin' : bonus.pesan
       this.tahan = PESAN
-      if (bonus.istimewa) this.mulaiAksi('pesta')
+      if (bonus && bonus.istimewa) this.mulaiAksi('pesta')
       this.save()
     }
     this.render()
@@ -297,6 +349,7 @@ export default {
   },
 
   jeda() {
+    if (this.menungguJawaban()) return 1000 // tidak ada yang bergerak
     if (this.g || this.aksi || this.gaya) return DETIK
     let lama = CEK_ISTIRAHAT
     if (!this.istirahat()) {
@@ -340,7 +393,7 @@ export default {
     if (this.g) {
       this.frame += 1
       this.diam = 0
-      this.jalankanGame()
+      this.jalankanGame(lewat)
     } else if (this.aksi) {
       this.frame += 1
       this.umurAksi += 1
@@ -360,7 +413,7 @@ export default {
 
   mulaiGaya() {
     this.langkah = 0
-    if (this.layar === 'lemari') {
+    if (this.layar === 'lemari' || this.layar === 'toko') {
       this.gaya = 'kedip'
     } else if (this.layar !== 'rumah') {
       this.gaya = ''
@@ -378,9 +431,13 @@ export default {
     this.diMisi = this.layar === 'misi'
     this.diLemari = this.layar === 'lemari'
     this.diAtur = this.layar === 'atur'
+    this.diToko = this.layar === 'toko'
+    this.diPrestasi = this.layar === 'prestasi'
     if (this.layar === 'misi') this.renderMisi()
     else if (this.layar === 'lemari') this.renderLemari()
     else if (this.layar === 'atur') this.renderAtur()
+    else if (this.layar === 'toko') this.renderToko()
+    else if (this.layar === 'prestasi') this.renderPrestasi()
     else this.renderRumah()
   },
 
@@ -507,6 +564,69 @@ export default {
     this.segarkan()
   },
 
+  mulaiIngat() {
+    this.siapkanGame()
+    this.g = {
+      jenis: 'ingat', skor: 0, urutan: [this.arahAcak(), this.arahAcak(), this.arahAcak()],
+      fase: 'lihat', t: -5, i: 0, tekan: 0, menunggu: 0, reaksi: '', sisaReaksi: 0
+    }
+    this.segarkan()
+  },
+
+  arahAcak() {
+    return acak(2) ? 1 : -1
+  },
+
+  menungguJawaban() {
+    const g = this.g
+    return !!g && g.jenis === 'ingat' && g.fase === 'jawab' && !g.sisaReaksi
+  },
+
+  jalankanIngat(lewat) {
+    const g = this.g
+    if (g.fase === 'lihat') {
+      if (g.t >= g.urutan.length * LANGKAH_INGAT) {
+        g.fase = 'jawab'
+        g.i = 0
+        g.menunggu = 0
+      }
+    } else if (g.fase === 'jawab') {
+      g.menunggu += lewat
+      if (g.menunggu >= BATAS_JAWAB) this.selesai(Math.floor(3 * g.skor / JUMLAH_INGAT))
+    } else if (g.t >= 6) {
+      this.selesai(Math.floor(3 * g.skor / JUMLAH_INGAT))
+    }
+  },
+
+  jawab(arah) {
+    const g = this.g
+    if (g.fase !== 'jawab') return
+    g.tekan = arah
+    g.menunggu = 0
+    if (arah !== g.urutan[g.i]) {
+      this.reaksi('pusing')
+      g.fase = 'usai'
+      g.t = 0
+    } else {
+      g.i += 1
+      if (g.i < g.urutan.length) {
+        this.reaksi('senang')
+      } else {
+        g.skor += 1
+        this.reaksi('cinta')
+        if (g.skor >= JUMLAH_INGAT) {
+          g.fase = 'usai'
+          g.t = 0
+        } else {
+          g.urutan.push(this.arahAcak())
+          g.fase = 'lihat'
+          g.t = -7
+        }
+      }
+    }
+    this.segarkan()
+  },
+
   // pilih benda berikutnya untuk game tangkap
   bendaBaru() {
     const g = this.g
@@ -526,12 +646,13 @@ export default {
     this.bergetar(wajah === 'pusing' ? 'long' : 'short')
   },
 
-  jalankanGame() {
+  jalankanGame(lewat) {
     const g = this.g
     g.t += 1
     if (g.sisaReaksi > 0) g.sisaReaksi -= 1
     if (g.jenis === 'tangkap') this.jalankanTangkap()
-    else this.jalankanLompat()
+    else if (g.jenis === 'lompat') this.jalankanLompat()
+    else this.jalankanIngat(lewat)
   },
 
   jalankanTangkap() {
@@ -594,15 +715,15 @@ export default {
   },
 
   selesai(bintang) {
-    const jenis = this.g.jenis === 'tangkap' ? 'Tangkap' : 'Lompat'
+    const jenis = { tangkap: 'Tangkap', lompat: 'Lompat', ingat: 'Ingat' }[this.g.jenis]
     const skor = this.g.skor
     this.g = null
     this.x = 0
     const n = Math.max(0, Math.min(BINTANG_MAKS, bintang))
     const baru = rekor(this.pet, jenis, skor)
     const hasil = this.act((pet, now) => play(pet, now, n), n >= 2 ? 'menang' : n === 1 ? '' : 'kalah')
-    if (baru && hasil.ok && !hasil.istimewa) {
-      this.pesan = 'Rekor baru: ' + skor + '!'
+    if (hasil.ok && !hasil.istimewa && !hasil.prestasi) {
+      this.pesan = (baru ? 'Rekor ' + skor + '!' : hasil.pesan) + (hasil.koin ? ' +' + hasil.koin + ' koin' : '')
       this.render()
     }
   },
@@ -614,7 +735,23 @@ export default {
     let wajah = g.sisaReaksi ? g.reaksi : ''
     let naik = 0
     this.benda('b', '')
-    if (g.jenis === 'tangkap') {
+    if (g.jenis === 'ingat') {
+      let arah = 0
+      if (g.fase === 'lihat') {
+        this.benda('a', '')
+        if (g.t >= 0 && g.t % LANGKAH_INGAT < 4) {
+          arah = g.urutan[Math.floor(g.t / LANGKAH_INGAT)] || 0
+          if (arah) this.benda('a', arah < 0 ? 'kiri' : 'kanan', (LEBAR - BENDA) / 2, TINGGI * 0.12)
+        }
+        if (!wajah || arah) wajah = arah < 0 ? 'lirik' : arah > 0 ? 'kanan' : 'biasa'
+      } else {
+        this.benda('a', '')
+        if (g.sisaReaksi) arah = g.tekan
+        if (!wajah) wajah = 'semangat'
+      }
+      this.x = arah * this.jalur() * 0.8
+      naik = arah ? 10 * s : 0
+    } else if (g.jenis === 'tangkap') {
       const jarak = (g.lajur - 1) * this.jalur() - this.x
       if (Math.abs(jarak) > 1) { // berlari ke lajur tujuan
         this.x += Math.sign(jarak) * Math.min(Math.abs(jarak), this.jalur() * 0.5)
@@ -630,12 +767,18 @@ export default {
       if (g.lompat < 0) naik = (f % 2) * 4 * s // berlari di tempat
       this.benda('a', g.t >= 0 ? 'batu' : '', this.posisiBatu(), TANAH - BENDA * 0.9)
     }
-    this.taruh(KECIL, Math.round(NAPAS[f % NAPAS.length] * s * 0.6), naik, 0)
+    const napas = g.jenis === 'ingat' ? 0 : NAPAS[f % NAPAS.length] * s * 0.6
+    this.taruh(KECIL, Math.round(napas), naik, 0)
     return wajah
   },
 
   pesanGame() {
     const g = this.g
+    if (g.jenis === 'ingat') {
+      if (g.fase === 'lihat') return 'Perhatikan!'
+      if (g.fase === 'jawab') return 'Ulangi ' + g.i + '/' + g.urutan.length
+      return g.skor >= JUMLAH_INGAT ? 'Ingatan hebat!' : 'Ups, salah!'
+    }
     if (g.jenis === 'tangkap') return 'Skor ' + g.skor + ', sisa ' + (JUMLAH_TANGKAP - g.ke)
     return 'Lolos ' + g.skor + ', sisa ' + (JUMLAH_LOMPAT - g.ke)
   },
@@ -646,12 +789,12 @@ export default {
     const pet = this.pet
     const now = Date.now()
     tick(pet, now)
-    this.latar = '/common/' + (pet.hemat ? 'hemat' : langit(pet, now)) + '.png'
+    this.latar = '/common/' + (pet.hemat ? 'hemat' : namaLatar(pet.tema, langit(pet, now))) + '.png'
     if (isEgg(pet)) {
       this.adaMenu = false
       this.adaTombol = false
       this.adaPilihan = false
-      this.adaTangkap = false
+      this.adaArah = false
       this.adaLompat = false
       this.adaMakanan = false
       this.judul = 'Telur Moci'
@@ -674,7 +817,7 @@ export default {
     this.adaTombol = bebas
     this.adaPilihan = this.pilih === 'main'
     this.adaMakanan = this.pilih === 'makan'
-    this.adaTangkap = !!this.g && this.g.jenis === 'tangkap'
+    this.adaArah = !!this.g && this.g.jenis !== 'lompat'
     this.adaLompat = !!this.g && this.g.jenis === 'lompat'
     this.judul = 'Lv ' + level(pet) + ' ' + tahap.nama
     this.xpW = Math.round(XP_WIDTH * xpProgress(pet))
@@ -714,14 +857,40 @@ export default {
     this.infoAtas = 'Kenyang ' + n(pet.kenyang) + '  Senang ' + n(pet.senang)
     this.infoBawah = 'Energi ' + n(pet.energi) + '  Bersih ' + n(pet.bersih)
     this.infoBeruntun = 'Beruntun ' + pet.beruntun + ' hari'
-    this.infoTangkap = 'Rekor tangkap ' + pet.rekorTangkap
-    this.infoLompat = 'Rekor lompat ' + pet.rekorLompat
+    this.infoKoin = 'Koin ' + pet.koin
     this.infoUmur = 'Umur ' + ageDays(pet, now) + ' hari'
   },
 
   renderAtur() {
     this.teksHemat = 'Hemat: ' + (this.pet.hemat ? 'Aktif' : 'Mati')
     this.teksGetar = 'Getar: ' + (this.pet.getar ? 'Aktif' : 'Mati')
+  },
+
+  renderToko() {
+    const pet = this.pet
+    const tema = TEMA[this.iTema]
+    const milik = punya(pet, tema.id)
+    this.tokoJudul = 'Toko: ' + pet.koin + ' koin'
+    this.tokoLatar = '/common/' + namaLatar(tema.id, langit(pet, Date.now())) + '.png'
+    this.tokoNama = tema.nama
+    this.tokoInfo = this.tahan ? this.pesan : milik ? 'Sudah punya' : 'Harga ' + tema.harga + ' koin'
+    this.tokoTombol = pet.tema === tema.id ? 'Dipakai' : milik ? 'Pakai' : 'Beli'
+    const tahap = stage(pet).id
+    this.cobaBadan = '/common/p_' + tahap + '_' + pet.warna + '_' + (this.gaya === 'kedip' ? 'kedip' : 'biasa') + '.png'
+    this.cobaAksesori = '/common/a_' + tahap + '_' + pet.aksesori + '.png'
+  },
+
+  renderPrestasi() {
+    const pet = this.pet
+    let jumlah = 0
+    for (let i = 0; i < PRESTASI.length; i++) {
+      const p = PRESTASI[i]
+      const dapat = tercapai(pet, p.id)
+      if (dapat) jumlah += 1
+      this['p' + i] = dapat ? p.nama + ' selesai' : p.nama + ' ' + Math.min(kemajuan(pet, p), p.target) + '/' + p.target + '  +' + p.hadiah
+      this['c' + i] = dapat ? 'emas' : 'redup'
+    }
+    this.prestasiJudul = 'Prestasi ' + jumlah + '/' + PRESTASI.length
   },
 
   renderLemari() {
@@ -749,10 +918,17 @@ export default {
   act(fn, gerak) {
     if (!this.pet) return
     const hasil = fn(this.pet, Date.now())
+    if (hasil.ok) {
+      const koin = isEgg(this.pet) ? 0 : cekPrestasi(this.pet)
+      if (koin && !hasil.istimewa && !hasil.menetas) {
+        hasil.pesan = 'Prestasi! +' + koin + ' koin'
+        hasil.prestasi = true
+      }
+    }
     this.pesan = hasil.pesan
     this.tahan = PESAN
     if (hasil.ok) {
-      const besar = hasil.istimewa || hasil.menetas
+      const besar = hasil.istimewa || hasil.menetas || hasil.prestasi
       this.bergetar(besar ? 'long' : 'short')
       if (besar) this.mulaiAksi('pesta')
       else if (gerak) this.mulaiAksi(gerak)
@@ -814,8 +990,13 @@ export default {
 
   onCatch() { this.mulaiTangkap() },
   onHop() { this.mulaiLompat() },
+  onRecall() { this.mulaiIngat() },
 
   geserLajur(arah) {
+    if (this.g && this.g.jenis === 'ingat') {
+      this.jawab(arah)
+      return
+    }
     if (!this.g || this.g.jenis !== 'tangkap') return
     this.g.lajur = Math.max(0, Math.min(2, this.g.lajur + arah))
     this.segarkan()
@@ -838,6 +1019,29 @@ export default {
 
   onMisi() { this.buka('misi') },
   onAtur() { this.buka('atur') },
+  onPrestasi() { this.buka('prestasi') },
+
+  onToko() {
+    if (!this.pet) return
+    this.iTema = TEMA.map((x) => x.id).indexOf(this.pet.tema)
+    this.tahan = 0
+    this.buka('toko')
+  },
+
+  geserTema(arah) {
+    this.iTema = (this.iTema + arah + TEMA.length) % TEMA.length
+    this.tahan = 0
+    this.segarkan()
+  },
+
+  onTemaKiri() { this.geserTema(-1) },
+  onTemaKanan() { this.geserTema(1) },
+
+  onBeli() {
+    const id = TEMA[this.iTema].id
+    if (this.pet.tema === id) return
+    this.act((pet) => beli(pet, id))
+  },
 
   onLemari() {
     if (!this.pet) return
@@ -847,7 +1051,8 @@ export default {
   },
 
   onBack() {
-    this.layar = this.layar === 'atur' ? 'misi' : 'rumah'
+    const asal = { atur: 'misi', prestasi: 'misi', toko: 'lemari' }
+    this.layar = asal[this.layar] || 'rumah'
     this.tahan = 0
     this.hentikanAksi()
     this.segarkan()
@@ -935,4 +1140,11 @@ export default {
 .tombol { width: 300px; height: 52px; margin-top: 16px; border-radius: 26px; background-color: #24223a; justify-content: center; align-items: center; }
 .tteks { width: 300px; text-align: center; font-size: 22px; color: #ffffff; }
 .kecil-teks { margin-top: 4px; font-size: 18px; }
+.emas { color: #ffd76a; }
+.etalase { width: 300px; height: 204px; }
+.etalase-latar { width: 300px; height: 204px; object-fit: fill; }
+.etalase-isi { width: 300px; height: 204px; justify-content: center; align-items: flex-end; }
+.etalase-moci { width: 180px; height: 180px; }
+.etalase-img { width: 180px; height: 180px; object-fit: fill; }
+.beli { margin-top: 4px; }
 </style>

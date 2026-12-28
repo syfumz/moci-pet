@@ -38,6 +38,25 @@ export const MAKANAN = {
   susu: { kenyang: 10, senang: 0, energi: 15, bersih: 0, pesan: 'Segar bertenaga!' }
 }
 export const BONUS_HARIAN_MAKS = 5
+export const KOIN_PER_BINTANG = 5
+export const KOIN_MISI = 20
+export const TEMA = [
+  { id: 'taman', nama: 'Taman', harga: 0 },
+  { id: 'pantai', nama: 'Pantai', harga: 60 },
+  { id: 'salju', nama: 'Salju', harga: 100 },
+  { id: 'angkasa', nama: 'Angkasa', harga: 150 }
+]
+// kunci: data peliharaan yang dihitung ('level' dan 'latar' dihitung khusus)
+export const PRESTASI = [
+  { id: 'anak', nama: 'Jadi Anak', kunci: 'level', target: 4, hadiah: 10 },
+  { id: 'dewasa', nama: 'Jadi Dewasa', kunci: 'level', target: 8, hadiah: 40 },
+  { id: 'rajin', nama: 'Beruntun', kunci: 'beruntun', target: 7, hadiah: 50 },
+  { id: 'tangkap', nama: 'Tangkap', kunci: 'rekorTangkap', target: 8, hadiah: 20 },
+  { id: 'lompat', nama: 'Lompat', kunci: 'rekorLompat', target: 6, hadiah: 30 },
+  { id: 'ingat', nama: 'Ingat', kunci: 'rekorIngat', target: 5, hadiah: 30 },
+  { id: 'misi', nama: 'Misi', kunci: 'misiSelesai', target: 5, hadiah: 30 },
+  { id: 'latar', nama: 'Latar', kunci: 'latar', target: 4, hadiah: 50 }
+]
 
 const clamp = (v) => Math.max(0, Math.min(100, v))
 
@@ -46,7 +65,8 @@ export function newPet(now) {
     kenyang: 80, senang: 80, energi: 80, bersih: 80, xp: 0, tidur: false,
     lahir: now, update: now, elus: 0, ketuk: 0, warna: 'putih', aksesori: 'polos',
     hari: '', misiMakan: 0, misiMain: 0, misiMandi: 0, misiKlaim: false,
-    beruntun: 0, kunjung: '', rekorTangkap: 0, rekorLompat: 0, hemat: false, getar: true
+    beruntun: 0, kunjung: '', rekorTangkap: 0, rekorLompat: 0, rekorIngat: 0, hemat: false, getar: true,
+    koin: 0, tema: 'taman', punya: 'taman', capai: '', misiSelesai: 0
   }
 }
 
@@ -145,6 +165,8 @@ function reward(pet, now, xp, pesan, misi) {
     if (selesai && !pet.misiKlaim) {
       pet.misiKlaim = true
       pet.xp += HADIAH_MISI
+      pet.koin += KOIN_MISI
+      pet.misiSelesai += 1
       hasil.pesan = 'Misi selesai! +' + HADIAH_MISI + ' XP'
       hasil.istimewa = true
     }
@@ -192,6 +214,7 @@ export function visit(pet, now) {
   pet.kunjung = hari
   tick(pet, now)
   const xp = Math.min(pet.beruntun, BONUS_HARIAN_MAKS)
+  pet.koin += xp * 2
   return reward(pet, now, xp, 'Hari ke-' + pet.beruntun + '! +' + xp + ' XP')
 }
 
@@ -226,7 +249,11 @@ export function play(pet, now, bintang) {
   pet.senang = clamp(pet.senang + 5 + bintang * 6)
   pet.energi = clamp(pet.energi - 10)
   pet.kenyang = clamp(pet.kenyang - 5)
-  return reward(pet, now, 1 + bintang * 2, NILAI[bintang], 'misiMain')
+  const koin = bintang * KOIN_PER_BINTANG
+  pet.koin += koin
+  const hasil = reward(pet, now, 1 + bintang * 2, NILAI[bintang], 'misiMain')
+  hasil.koin = koin
+  return hasil
 }
 
 export function toggleSleep(pet, now) {
@@ -264,6 +291,47 @@ export function ageDays(pet, now) {
   return Math.floor(Math.max(0, now - pet.lahir) / (24 * HOUR))
 }
 
+export function punya(pet, id) {
+  return pet.punya.split(',').indexOf(id) >= 0
+}
+
+// Beli latar lalu pakai. Yang sudah punya cukup dipakai.
+export function beli(pet, id) {
+  const tema = TEMA.filter((x) => x.id === id)[0]
+  if (!tema) return { ok: false, pesan: '' }
+  if (!punya(pet, id)) {
+    if (pet.koin < tema.harga) return { ok: false, pesan: 'Koin kurang' }
+    pet.koin -= tema.harga
+    pet.punya += ',' + id
+    pet.tema = id
+    return { ok: true, pesan: 'Terbeli!' }
+  }
+  pet.tema = id
+  return { ok: true, pesan: 'Dipakai' }
+}
+
+export function kemajuan(pet, p) {
+  if (p.kunci === 'level') return level(pet)
+  if (p.kunci === 'latar') return TEMA.filter((t) => punya(pet, t.id)).length
+  return pet[p.kunci]
+}
+
+export function tercapai(pet, id) {
+  return pet.capai.split(',').indexOf(id) >= 0
+}
+
+// Catat prestasi baru dan beri koinnya. Hasil: jumlah koin yang didapat.
+export function cekPrestasi(pet) {
+  let koin = 0
+  PRESTASI.forEach((p) => {
+    if (tercapai(pet, p.id) || kemajuan(pet, p) < p.target) return
+    pet.capai += (pet.capai ? ',' : '') + p.id
+    koin += p.hadiah
+  })
+  pet.koin += koin
+  return koin
+}
+
 // Data rusak atau kosong -> null. Data versi 1.x dilengkapi.
 export function parse(text) {
   if (!text) return null
@@ -285,6 +353,7 @@ export function parse(text) {
     })
     if (!WARNA.some((x) => x.id === p.warna)) p.warna = 'putih'
     if (!AKSESORI.some((x) => x.id === p.aksesori)) p.aksesori = 'polos'
+    if (!TEMA.some((x) => x.id === p.tema) || !punya(p, p.tema)) p.tema = 'taman'
     return p
   } catch (e) {
     return null

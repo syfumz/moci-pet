@@ -418,7 +418,7 @@ def egg(cracks):
         sparkle(d, 160, 330, 52); sparkle(d, 878, 280, 40)
     return im
 
-def scene(w, h, kind):
+def scene(w, h, kind, tema='taman'):
     """Latar: 'siang', 'sore', 'malam', atau 'hemat'. Sudut membulat."""
     W, H = w * 2, h * 2
     if kind == 'hemat':  # hampir seluruhnya hitam: piksel hitam AMOLED tidak menyala
@@ -434,6 +434,8 @@ def scene(w, h, kind):
     for y in range(H):
         d.line([(0, y), (W, y)], fill=mix(top, bot, y / H) + (255,))
     u = W / 100
+    if tema != 'taman':
+        return finish_scene(theme(im, d, W, H, u, kind, tema), w, h)
     if night:
         rnd = random.Random(3)
         for _ in range(26):
@@ -465,15 +467,70 @@ def scene(w, h, kind):
         for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             d.ellipse([cx + dx * r - r, cy + dy * r - r, cx + dx * r + r, cy + dy * r + r], fill=petal)
         d.ellipse([cx - r * .8, cy - r * .8, cx + r * .8, cy + r * .8], fill=(255, 204, 72, 255))
+    return finish_scene(im, w, h)
+
+def finish_scene(im, w, h):
+    W, H = im.size
     mask = Image.new('L', (W, H), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, W - 1, H - 1], radius=int(W * .13), fill=255)
     im.putalpha(mask)
     return im.resize((w, h), Image.LANCZOS)
 
+def theme(im, d, W, H, u, kind, tema):
+    """Latar dari toko: 'pantai', 'salju', atau 'angkasa'."""
+    night = kind == 'malam'
+    shade = lambda c: (mix(c, (30, 30, 80), .55) if night else mix(c, (230, 130, 90), .22) if kind == 'sore' else c) + (255,)
+    rnd = random.Random(7)
+
+    def dots(n, low, color, size):
+        for _ in range(n):
+            x, y, r = rnd.uniform(3, 97) * u, rnd.uniform(.03, low) * H, rnd.uniform(*size) * u
+            d.ellipse([x - r, y - r, x + r, y + r], fill=color)
+
+    if tema == 'angkasa':
+        for y in range(H):
+            d.line([(0, y), (W, y)], fill=mix((12, 10, 36), (62, 34, 96), y / H) + (255,))
+        dots(48, .72, (255, 250, 226, 255), (.25, .8))
+        d.ellipse([70 * u, .12 * H, 88 * u, .12 * H + 18 * u], fill=(240, 160, 110, 255))
+        d.arc([63 * u, .12 * H + 5 * u, 95 * u, .12 * H + 13 * u], -25, 205, fill=(255, 224, 170, 255), width=int(1.4 * u))
+        d.ellipse([-25 * u, .76 * H, 125 * u, 1.7 * H], fill=(150, 146, 176, 255))
+        for x, y, r in [(14, .88, 5), (38, .95, 3), (80, .9, 6), (62, .97, 2.5)]:
+            d.ellipse([(x - r) * u, y * H - r * u * .45, (x + r) * u, y * H + r * u * .45], fill=(116, 112, 146, 255))
+        return im
+    if night:
+        dots(24, .5, (255, 250, 220, 255), (.3, .8))
+        d.ellipse([10 * u, .1 * H, 24 * u, .1 * H + 14 * u], fill=(255, 236, 160, 255))
+    if tema == 'pantai':
+        if not night:
+            sun = (255, 214, 80, 255) if kind == 'siang' else (255, 150, 96, 255)
+            d.ellipse([68 * u, .14 * H, 86 * u, .14 * H + 18 * u], fill=sun)
+        d.rectangle([0, .56 * H, W, H], fill=shade((54, 164, 214)))
+        for x, y in [(10, .61), (34, .66), (66, .6), (84, .68), (50, .72)]:
+            d.arc([x * u, y * H, (x + 10) * u, y * H + 4 * u], 200, 340, fill=shade((210, 240, 255)), width=max(2, int(.8 * u)))
+        d.ellipse([-30 * u, .76 * H, 130 * u, 1.6 * H], fill=shade((248, 216, 150)))
+        d.line([(12 * u, .84 * H), (16 * u, .5 * H), (21 * u, .32 * H)], fill=shade((150, 104, 66)), width=int(2.6 * u), joint='curve')
+        for box, a0, a1 in [((2, .3, 26, .5), 180, 300), ((16, .28, 40, .5), 240, 360), ((8, .2, 30, .46), 200, 330)]:
+            d.chord([box[0] * u, box[1] * H, box[2] * u, box[3] * H], a0, a1, fill=shade((60, 160, 90)))
+        for x, y in [(80, .9), (90, .84)]:
+            d.chord([(x - 3) * u, y * H, (x + 3) * u, y * H + 6 * u], 180, 360, fill=shade((255, 150, 130)))
+    else:  # salju
+        d.ellipse([-20 * u, .64 * H, 60 * u, 1.6 * H], fill=shade((204, 222, 246)))
+        d.ellipse([30 * u, .68 * H, 140 * u, 1.6 * H], fill=shade((226, 238, 252)))
+        d.ellipse([-30 * u, .8 * H, 130 * u, 1.7 * H], fill=shade((248, 250, 255)))
+        for x, base, s in [(11, .76, 1.0), (89, .78, .85), (22, .72, .6)]:
+            d.rectangle([(x - 1.2 * s) * u, base * H - 3 * u, (x + 1.2 * s) * u, base * H + 2 * u], fill=shade((130, 92, 70)))
+            for k in range(3):
+                top = base * H - (20 - k * 5) * s * u
+                half = (5 + k * 2) * s * u
+                d.polygon([(x * u, top - 5 * s * u), (x * u - half, top + 6 * s * u), (x * u + half, top + 6 * s * u)], fill=shade((62, 134, 108)))
+        dots(34, .95, (255, 255, 255, 235), (.4, 1.0))
+    return im
+
 ICONS = {'makan': (240, 100, 80), 'main': (44, 176, 112), 'mandi': (44, 146, 222), 'tidur': (112, 96, 228),
          'bangun': (244, 160, 44), 'kiri': (44, 176, 112), 'kanan': (44, 146, 222),
          'tangkap': (232, 112, 60), 'lompat': (44, 146, 222), 'misi': (232, 158, 36), 'lemari': (226, 92, 150), 'kembali': (100, 100, 128),
-         'kue': (222, 92, 150), 'susu': (90, 140, 224), 'atur': (100, 100, 128)}
+         'kue': (222, 92, 150), 'susu': (90, 140, 224), 'atur': (100, 100, 128),
+         'ingat': (150, 96, 214), 'toko': (232, 128, 60), 'piala': (214, 150, 40)}
 
 def icon(name, size):
     n = 256
@@ -533,6 +590,21 @@ def icon(name, size):
             d.line([(128, 124), (128 + 82 * math.cos(t), 124 + 82 * math.sin(t))], fill=WHITE, width=34)
         d.ellipse([68, 64, 188, 184], fill=WHITE)
         d.ellipse([102, 98, 154, 150], fill=color)
+    elif name == 'ingat':  # mata
+        d.chord([44, 62, 212, 198], 180, 360, fill=WHITE)
+        d.chord([44, 58, 212, 194], 0, 180, fill=WHITE)
+        d.ellipse([96, 96, 160, 160], fill=color)
+        d.ellipse([110, 106, 130, 126], fill=WHITE)
+    elif name == 'toko':  # tas belanja
+        d.arc([92, 44, 164, 140], 180, 360, fill=WHITE, width=16)
+        d.polygon([(70, 92), (186, 92), (200, 204), (56, 204)], fill=WHITE)
+    elif name == 'piala':
+        d.chord([74, 18, 182, 160], 0, 180, fill=WHITE)
+        d.rectangle([74, 62, 182, 90], fill=WHITE)
+        d.arc([44, 68, 100, 134], 90, 270, fill=WHITE, width=14)
+        d.arc([156, 68, 212, 134], 270, 90, fill=WHITE, width=14)
+        d.rectangle([116, 154, 140, 190], fill=WHITE)
+        d.rounded_rectangle([82, 186, 174, 212], radius=8, fill=WHITE)
     elif name == 'misi':
         pts = []
         for k in range(10):
@@ -639,6 +711,12 @@ def export(folder, pet, stage_size, button, small, item):
         save(master(('egg', k)), pet, f'{folder}/telur{k}.png')
     for kind in ('siang', 'sore', 'malam', 'hemat'):
         scene(*stage_size, kind).save(f'{folder}/{kind}.png', optimize=True)
+    for kind in ('siang', 'sore', 'malam'):
+        for tema in ('pantai', 'salju'):
+            scene(*stage_size, kind, tema).save(f'{folder}/{tema}_{kind}.png', optimize=True)
+    scene(*stage_size, 'malam', 'angkasa').save(f'{folder}/angkasa.png', optimize=True)
+    for arah in ('kiri', 'kanan'):  # penunjuk arah di game Ingat
+        icon(arah, item).save(f'{folder}/fx_{arah}.png', optimize=True)
     for name in FX:
         effect(name, item).save(f'{folder}/fx_{name}.png', optimize=True)
     for name in ICONS:
