@@ -2,8 +2,9 @@ import storage from '@system.storage'
 import vibrator from '@system.vibrator'
 import app from '@system.app'
 import {
-  SAVE_KEY, BINTANG_MAKS, HADIAH_MISI, TARGET_MISI, AKSESORI, WARNA, newPet, isEgg, tick, crack, feed, bath,
-  canPlay, play, toggleSleep, pat, mood, ageDays, level, xpProgress, stage, unlocked, equip, resetMission, parse
+  SAVE_KEY, BINTANG_MAKS, HADIAH_MISI, TARGET_MISI, AKSESORI, WARNA, newPet, isEgg, tick, crack, canFeed, feed, bath,
+  canPlay, play, toggleSleep, pat, mood, ageDays, level, xpProgress, stage, unlocked, equip, resetMission, parse,
+  visit, rekor
 } from '../../common/pet.js'
 
 const BAR_WIDTH = __BARW__
@@ -15,7 +16,12 @@ const ATAS = __PETTOP__
 const BENDA = __ITEM__
 const KECIL = Math.round(BESAR * 0.62) // Moci mengecil saat bermain
 const TANAH = ATAS + Math.round(BESAR * 0.93)
-const DETIK = 150 // lama satu frame, milidetik
+const DETIK = 150 // lama satu frame saat ada gerakan, milidetik
+const JEDA_SANTAI = 3000 // saat diam, satu gerakan kecil tiap sekian
+const ISTIRAHAT = 20000 // tanpa sentuhan selama ini: animasi berhenti
+const ISTIRAHAT_HEMAT = 8000
+const CEK_ISTIRAHAT = 60000 // saat istirahat, kondisi dicek semenit sekali
+const PESAN = 3000 // lama pesan tampil
 const NAPAS = [0, 1, 2, 3, 3, 2, 1, 0, -1, -1, -1, 0]
 const LOMPATAN = [0.35, 0.62, 0.8, 0.86, 0.8, 0.62, 0.35]
 const JUMLAH_TANGKAP = 8
@@ -25,6 +31,9 @@ const KATA = {
   ngantuk: 'Ngantuk...', sedih: 'Ajak aku main', tidur: 'Zzz...', kotor: 'Mandiin aku'
 }
 const BUTUH = { lapar: 'hopMakan', kotor: 'hopMandi', ngantuk: 'hopTidur', sedih: 'hopMain' }
+// gerakan kecil saat diam, bergantian. Angka = jumlah frame
+const GAYA = ['kedip', 'lirik', 'kedip', 'jalan', 'kedip', 'loncat']
+const LAMA_GAYA = { kedip: 1, lirik: 6, jalan: 8, loncat: 7, goyang: 4 }
 const LAMA_AKSI = { makan: 20, mandi: 20, elus: 12, pesta: 18, menang: 16, kalah: 12, bangun: 8, goyang: 6 }
 
 function langit(pet, now) {
@@ -39,8 +48,8 @@ function acak(n) {
 
 export default {
   private: {
-    rumah: true, diMisi: false, diLemari: false,
-    adaMenu: false, adaTombol: false, adaPilihan: false, adaTangkap: false, adaLompat: false,
+    rumah: true, diMisi: false, diLemari: false, diAtur: false,
+    adaMenu: false, adaTombol: false, adaPilihan: false, adaTangkap: false, adaLompat: false, adaMakanan: false,
     judul: 'Moci', xpW: 0, latar: '/common/siang.png',
     badan: '/common/telur0.png', aksesori: '/common/a_bayi_polos.png', pesan: 'Memuat...',
     px: 0, py: 0, pw: 1, ph: 1,
@@ -51,19 +60,24 @@ export default {
     energiW: 0, energiC: '#3ccf7a', bersihW: 0, bersihC: '#3ccf7a',
     hopMakan: '', hopMain: '', hopMandi: '', hopTidur: '',
     misiMakan: '', misiMain: '', misiMandi: '', misiHadiah: '',
-    infoKenyang: '', infoSenang: '', infoBersih: '', infoEnergi: '', infoUmur: '',
+    infoAtas: '', infoBawah: '', infoBeruntun: '', infoTangkap: '', infoLompat: '', infoUmur: '',
+    teksHemat: '', teksGetar: '',
     cobaBadan: '/common/telur0.png', cobaAksesori: '/common/a_bayi_polos.png',
     namaAksesori: '', namaWarna: '', kunci: ''
   },
 
   onShow() {
     this.frame = 0
-    this.tahan = 0
+    this.tahan = 0 // sisa waktu tampil pesan, milidetik
+    this.diam = 0 // lama tidak disentuh, milidetik
     this.layar = 'rumah'
     this.x = 0
-    this.tujuan = 0
     this.hentikanAksi()
-    this.pilih = false
+    this.gaya = ''
+    this.langkah = 0
+    this.urut = 0
+    this.pilih = ''
+    this.santapan = 'apel'
     this.g = null
     this.visible = true
     if (this.pet) this.start()
@@ -105,13 +119,54 @@ export default {
 
   start() {
     this.stop()
+    const bonus = visit(this.pet, Date.now())
+    if (bonus) {
+      this.pesan = bonus.pesan
+      this.tahan = PESAN
+      if (bonus.istimewa) this.mulaiAksi('pesta')
+      this.save()
+    }
     this.render()
-    this.timer = setInterval(() => this.animate(), DETIK)
+    this.jadwalkan()
   },
 
   stop() {
-    if (this.timer) clearInterval(this.timer)
+    if (this.timer) clearTimeout(this.timer)
     this.timer = null
+  },
+
+  // ---------- jadwal: cepat hanya saat ada yang bergerak ----------
+
+  istirahat() {
+    return this.diam >= (this.pet.hemat ? ISTIRAHAT_HEMAT : ISTIRAHAT)
+  },
+
+  jeda() {
+    if (this.g || this.aksi || this.gaya) return DETIK
+    let lama = CEK_ISTIRAHAT
+    if (!this.istirahat()) {
+      const batas = this.pet.hemat ? ISTIRAHAT_HEMAT : ISTIRAHAT
+      lama = this.pet.hemat ? batas - this.diam : JEDA_SANTAI
+    }
+    return this.tahan > 0 ? Math.min(lama, this.tahan) : lama
+  },
+
+  jadwalkan() {
+    if (!this.visible || !this.pet) return
+    const jeda = this.jeda()
+    // jangan menunda frame yang sedang menunggu, supaya ketukan cepat tidak menghentikan game
+    if (this.timer && jeda === DETIK && this.jedaAktif === DETIK) return
+    this.stop()
+    this.jedaAktif = jeda
+    this.timer = setTimeout(() => this.animate(jeda), jeda)
+  },
+
+  // dipanggil setiap ada sentuhan
+  segarkan() {
+    this.diam = 0
+    this.gaya = ''
+    this.render()
+    this.jadwalkan()
   },
 
   hentikanAksi() {
@@ -124,15 +179,42 @@ export default {
     this.umurAksi = 0
   },
 
-  animate() {
-    this.frame += 1
-    if (this.tahan > 0) this.tahan -= 1
-    if (this.aksi) {
+  animate(lewat) {
+    this.timer = null
+    this.tahan = Math.max(0, this.tahan - lewat)
+    if (this.g) {
+      this.frame += 1
+      this.diam = 0
+      this.jalankanGame()
+    } else if (this.aksi) {
+      this.frame += 1
       this.umurAksi += 1
       if (this.umurAksi >= LAMA_AKSI[this.aksi]) this.hentikanAksi()
+    } else if (this.gaya) {
+      this.frame += 1
+      this.diam += lewat
+      this.langkah += 1
+      if (this.langkah >= LAMA_GAYA[this.gaya]) this.gaya = ''
+    } else {
+      this.diam += lewat
+      if (lewat >= JEDA_SANTAI && !this.istirahat() && !this.pet.hemat) this.mulaiGaya()
     }
-    if (this.g) this.jalankanGame()
     this.render()
+    this.jadwalkan()
+  },
+
+  mulaiGaya() {
+    this.langkah = 0
+    if (this.layar === 'lemari') {
+      this.gaya = 'kedip'
+    } else if (this.layar !== 'rumah') {
+      this.gaya = ''
+    } else if (isEgg(this.pet)) {
+      this.gaya = 'goyang'
+    } else if (!this.pilih && !this.pet.tidur) {
+      this.gaya = GAYA[this.urut % GAYA.length]
+      this.urut += 1
+    }
   },
 
   render() {
@@ -140,8 +222,10 @@ export default {
     this.rumah = this.layar === 'rumah'
     this.diMisi = this.layar === 'misi'
     this.diLemari = this.layar === 'lemari'
+    this.diAtur = this.layar === 'atur'
     if (this.layar === 'misi') this.renderMisi()
     else if (this.layar === 'lemari') this.renderLemari()
+    else if (this.layar === 'atur') this.renderAtur()
     else this.renderRumah()
   },
 
@@ -167,23 +251,24 @@ export default {
   },
 
   gerakRumah(m) {
-    const f = this.frame
     const s = BESAR / 100
     const t = this.umurAksi
-    let napas = NAPAS[(m === 'tidur' ? Math.floor(f / 2) : f) % NAPAS.length] * s * (m === 'tidur' ? 1.8 : 1)
+    let lebih = 0
     let naik = 0
     let geser = 0
-    let wajah = m
+    let wajah = m === 'senang' ? 'biasa' : m
+    let makanan = 0 // 1: jatuh, 2: dikunyah
     this.benda('a', '')
     this.benda('b', '')
 
     if (this.aksi === 'makan') {
-      if (t < 6) { // apel jatuh ke mulut
+      if (t < 6) {
         wajah = 'semangat'
-        this.benda('a', 'apel', (LEBAR - BENDA) / 2 + this.x, t / 5 * (ATAS + BESAR * 0.55))
+        makanan = 1
       } else {
         wajah = t % 4 < 2 ? 'makan1' : 'makan2'
-        napas = (t % 4 < 2 ? 5 : -2) * s
+        lebih = (t % 4 < 2 ? 5 : -2) * s
+        makanan = 2
       }
       if (t > 14) this.benda('b', 'hati', LEBAR * 0.74, TINGGI * 0.5 - (t - 14) * 8 * s)
     } else if (this.aksi === 'mandi') {
@@ -194,14 +279,14 @@ export default {
       this.benda('b', 'gelembung', LEBAR * 0.76, naikan - (t * 9 * s + naikan / 2) % naikan)
     } else if (this.aksi === 'elus') {
       wajah = 'cinta'
-      napas = (t < 3 ? 12 : t < 6 ? -6 : 0) * s
+      lebih = (t < 3 ? 12 : t < 6 ? -6 : 0) * s
       this.benda('a', 'hati', LEBAR * 0.76, TINGGI * 0.55 - t * 7 * s)
       if (t > 3) this.benda('b', 'hati', LEBAR * 0.1, TINGGI * 0.55 - (t - 3) * 7 * s)
     } else if (this.aksi === 'pesta' || this.aksi === 'menang') {
       const k = t % 9
       wajah = k < 7 ? 'semangat' : 'senang'
       naik = (LOMPATAN[k] || 0) * BESAR * 0.18
-      napas = (k >= 7 ? 9 : -3) * s
+      lebih = (k >= 7 ? 9 : -3) * s
       this.benda('a', 'bintang', LEBAR * 0.08, TINGGI * 0.45 - k * 6 * s)
       this.benda('b', 'bintang', LEBAR * 0.78, TINGGI * 0.2 + k * 4 * s)
     } else if (this.aksi === 'kalah') {
@@ -209,29 +294,32 @@ export default {
       geser = (t % 4 < 2 ? -3 : 3) * s
     } else if (this.aksi === 'bangun') {
       wajah = t < 5 ? 'ngantuk' : 'semangat'
-      napas = (t < 5 ? -12 : 4) * s
-    } else if (m === 'biasa' || m === 'senang') {
-      // jalan-jalan, berkedip, sesekali melompat
-      const batas = Math.min((LEBAR - BESAR) / 2, BESAR * 0.3)
-      if (f % 45 === 0) this.tujuan = Math.round((acak(3) - 1) * batas)
-      const jarak = this.tujuan - this.x
-      if (Math.abs(jarak) > 1) {
-        this.x += Math.sign(jarak) * Math.min(Math.abs(jarak), 6 * s)
+      lebih = (t < 5 ? -12 : 4) * s
+    } else if (this.gaya === 'kedip') {
+      if (m === 'biasa' || m === 'senang') wajah = 'kedip'
+    } else if (this.gaya === 'lirik') {
+      if (m === 'biasa' || m === 'senang') wajah = this.langkah < 3 ? 'lirik' : 'kanan'
+    } else if (this.gaya === 'jalan') {
+      if (m === 'biasa' || m === 'senang') {
+        const batas = Math.min((LEBAR - BESAR) / 2, BESAR * 0.3)
+        const arah = this.x > 0 ? -1 : 1
+        if (this.langkah === 0) this.tujuan = arah * batas
+        const jarak = this.tujuan - this.x
+        this.x += Math.sign(jarak) * Math.min(Math.abs(jarak), batas / 4)
         wajah = jarak < 0 ? 'lirik' : 'kanan'
-        naik = (f % 3) * 3 * s
-      } else {
-        wajah = f % 24 === 11 ? 'kedip' : 'biasa'
-        if (m === 'senang' && f % 40 >= 30) {
-          wajah = 'senang'
-          naik = (LOMPATAN[f % 40 - 30] || 0) * BESAR * 0.1
-        }
+        naik = (this.langkah % 2) * 6 * s
       }
-    } else {
-      this.x = 0
-      this.tujuan = 0
-      if (m !== 'tidur' && m !== 'ngantuk') geser = (f % 16 < 8 ? -2 : 2) * s
+    } else if (this.gaya === 'loncat') {
+      if (m === 'senang') {
+        wajah = 'senang'
+        naik = (LOMPATAN[this.langkah] || 0) * BESAR * 0.1
+      }
     }
-    this.taruh(BESAR, Math.round(napas), naik, geser)
+    this.taruh(BESAR, Math.round(lebih), naik, geser)
+    if (makanan) { // jatuh dari atas, lalu dipegang di depan mulut
+      const pegang = this.py + this.ph * 0.86 - BENDA / 2
+      this.benda('a', this.santapan, this.px + (this.pw - BENDA) / 2, makanan === 1 ? pegang * t / 5 : pegang)
+    }
     return wajah
   },
 
@@ -242,7 +330,7 @@ export default {
   },
 
   siapkanGame() {
-    this.pilih = false
+    this.pilih = ''
     this.tahan = 0
     this.x = 0
     this.hentikanAksi()
@@ -254,14 +342,14 @@ export default {
     this.siapkanGame()
     this.g = { jenis: 'tangkap', ke: 0, lajur: 1, skor: 0, maks: 0, t: -4, reaksi: '', sisaReaksi: 0 }
     this.bendaBaru()
-    this.render()
+    this.segarkan()
   },
 
   mulaiLompat() {
     this.siapkanGame()
     this.g = { jenis: 'lompat', ke: 0, skor: 0, t: -4, lompat: -1, kena: false, reaksi: '', sisaReaksi: 0 }
     this.x = -Math.round(this.jalur() * 0.55)
-    this.render()
+    this.segarkan()
   },
 
   // pilih benda berikutnya untuk game tangkap
@@ -280,7 +368,7 @@ export default {
   reaksi(wajah) {
     this.g.reaksi = wajah
     this.g.sisaReaksi = 5
-    vibrator.vibrate({ mode: wajah === 'pusing' ? 'long' : 'short' })
+    this.bergetar(wajah === 'pusing' ? 'long' : 'short')
   },
 
   jalankanGame() {
@@ -351,11 +439,17 @@ export default {
   },
 
   selesai(bintang) {
+    const jenis = this.g.jenis === 'tangkap' ? 'Tangkap' : 'Lompat'
+    const skor = this.g.skor
     this.g = null
     this.x = 0
-    this.tujuan = 0
     const n = Math.max(0, Math.min(BINTANG_MAKS, bintang))
-    this.act((pet, now) => play(pet, now, n), n >= 2 ? 'menang' : n === 1 ? '' : 'kalah')
+    const baru = rekor(this.pet, jenis, skor)
+    const hasil = this.act((pet, now) => play(pet, now, n), n >= 2 ? 'menang' : n === 1 ? '' : 'kalah')
+    if (baru && hasil.ok && !hasil.istimewa) {
+      this.pesan = 'Rekor baru: ' + skor + '!'
+      this.render()
+    }
   },
 
   gerakGame() {
@@ -397,20 +491,21 @@ export default {
     const pet = this.pet
     const now = Date.now()
     tick(pet, now)
-    this.latar = '/common/' + langit(pet, now) + '.png'
+    this.latar = '/common/' + (pet.hemat ? 'hemat' : langit(pet, now)) + '.png'
     if (isEgg(pet)) {
       this.adaMenu = false
       this.adaTombol = false
       this.adaPilihan = false
       this.adaTangkap = false
       this.adaLompat = false
+      this.adaMakanan = false
       this.judul = 'Telur Moci'
       this.xpW = 0
       this.badan = '/common/telur' + pet.ketuk + '.png'
       this.aksesori = '/common/a_bayi_polos.png'
       // telur bergoyang, makin kencang saat diketuk
       const s = BESAR / 100
-      const goyang = this.aksi ? (this.umurAksi % 2 ? -9 : 9) : (this.frame % 20 < 4 ? (this.frame % 2 ? -4 : 4) : 0)
+      const goyang = this.aksi ? (this.umurAksi % 2 ? -9 : 9) : this.gaya === 'goyang' ? (this.langkah % 2 ? -4 : 4) : 0
       this.benda('a', '')
       this.benda('b', '')
       this.taruh(BESAR, this.aksi && this.umurAksi < 2 ? Math.round(8 * s) : 0, 0, goyang * s)
@@ -422,7 +517,8 @@ export default {
     const bebas = !this.g && !this.pilih
     this.adaMenu = bebas
     this.adaTombol = bebas
-    this.adaPilihan = this.pilih
+    this.adaPilihan = this.pilih === 'main'
+    this.adaMakanan = this.pilih === 'makan'
     this.adaTangkap = !!this.g && this.g.jenis === 'tangkap'
     this.adaLompat = !!this.g && this.g.jenis === 'lompat'
     this.judul = 'Lv ' + level(pet) + ' ' + tahap.nama
@@ -431,7 +527,7 @@ export default {
     this.badan = '/common/p_' + tahap.id + '_' + pet.warna + '_' + wajah + '.png'
     this.aksesori = '/common/a_' + tahap.id + '_' + pet.aksesori + '.png'
     if (this.g) this.pesan = this.pesanGame()
-    else if (this.pilih) this.pesan = 'Main apa?'
+    else if (this.pilih) this.pesan = this.pilih === 'main' ? 'Main apa?' : 'Makan apa?'
     else if (!this.tahan) this.pesan = KATA[m]
     this.ikonTidur = pet.tidur ? '/common/btn_bangun.png' : '/common/btn_tidur.png'
     this.labelTidur = pet.tidur ? 'Bangun' : 'Tidur'
@@ -446,7 +542,7 @@ export default {
     this.hopMain = ''
     this.hopMandi = ''
     this.hopTidur = ''
-    if (BUTUH[m] && this.frame % 6 < 3) this[BUTUH[m]] = 'loncat'
+    if (BUTUH[m] && this.gaya && this.langkah % 4 < 2) this[BUTUH[m]] = 'loncat'
   },
 
   renderMisi() {
@@ -459,11 +555,18 @@ export default {
     this.misiMain = teks('Main', pet.misiMain, TARGET_MISI.main)
     this.misiMandi = teks('Mandi', pet.misiMandi, TARGET_MISI.mandi)
     this.misiHadiah = pet.misiKlaim ? 'Selesai! Sampai besok' : 'Hadiah +' + HADIAH_MISI + ' XP'
-    this.infoKenyang = 'Kenyang ' + Math.round(pet.kenyang) + '%'
-    this.infoSenang = 'Senang ' + Math.round(pet.senang) + '%'
-    this.infoBersih = 'Bersih ' + Math.round(pet.bersih) + '%'
-    this.infoEnergi = 'Energi ' + Math.round(pet.energi) + '%'
+    const n = (v) => Math.round(v)
+    this.infoAtas = 'Kenyang ' + n(pet.kenyang) + '  Senang ' + n(pet.senang)
+    this.infoBawah = 'Energi ' + n(pet.energi) + '  Bersih ' + n(pet.bersih)
+    this.infoBeruntun = 'Beruntun ' + pet.beruntun + ' hari'
+    this.infoTangkap = 'Rekor tangkap ' + pet.rekorTangkap
+    this.infoLompat = 'Rekor lompat ' + pet.rekorLompat
     this.infoUmur = 'Umur ' + ageDays(pet, now) + ' hari'
+  },
+
+  renderAtur() {
+    this.teksHemat = 'Hemat: ' + (this.pet.hemat ? 'Aktif' : 'Mati')
+    this.teksGetar = 'Getar: ' + (this.pet.getar ? 'Aktif' : 'Mati')
   },
 
   renderLemari() {
@@ -471,7 +574,7 @@ export default {
     const tahap = stage(pet).id
     const aks = AKSESORI[this.iAks]
     const warna = WARNA[this.iWarna]
-    const wajah = this.frame % 24 === 11 ? 'kedip' : this.frame % 48 >= 36 ? 'senang' : 'biasa'
+    const wajah = this.gaya === 'kedip' ? 'kedip' : 'biasa'
     // yang masih terkunci tetap bisa diintip
     this.cobaBadan = '/common/p_' + tahap + '_' + warna.id + '_' + wajah + '.png'
     this.cobaAksesori = '/common/a_' + tahap + '_' + aks.id + '.png'
@@ -484,23 +587,53 @@ export default {
 
   // ---------- tombol ----------
 
+  bergetar(mode) {
+    if (this.pet.getar) vibrator.vibrate({ mode })
+  },
+
   act(fn, gerak) {
     if (!this.pet) return
     const hasil = fn(this.pet, Date.now())
     this.pesan = hasil.pesan
-    this.tahan = 20
+    this.tahan = PESAN
     if (hasil.ok) {
       const besar = hasil.istimewa || hasil.menetas
-      vibrator.vibrate({ mode: besar ? 'long' : 'short' })
+      this.bergetar(besar ? 'long' : 'short')
       if (besar) this.mulaiAksi('pesta')
       else if (gerak) this.mulaiAksi(gerak)
       else this.hentikanAksi()
     }
-    this.render()
+    this.segarkan()
     this.save()
+    return hasil
   },
 
-  onFeed() { this.act(feed, 'makan') },
+  pilihan(jenis, boleh) {
+    if (!boleh.ok) {
+      this.act(() => boleh)
+      return
+    }
+    this.hentikanAksi()
+    this.pilih = jenis
+    this.tahan = 0
+    this.x = 0
+    this.segarkan()
+  },
+
+  onFeed() {
+    if (this.pet) this.pilihan('makan', canFeed(this.pet, Date.now()))
+  },
+
+  santap(jenis) {
+    this.pilih = ''
+    this.santapan = jenis
+    this.act((pet, now) => feed(pet, now, jenis), 'makan')
+  },
+
+  onApel() { this.santap('apel') },
+  onKue() { this.santap('kue') },
+  onSusu() { this.santap('susu') },
+
   onBath() { this.act(bath, 'mandi') },
   onSleep() {
     const tidur = this.pet && this.pet.tidur
@@ -515,23 +648,13 @@ export default {
     } else if (isEgg(this.pet)) {
       this.act(crack, 'goyang')
     } else {
-      this.pilih = false
+      this.pilih = ''
       this.act(pat, 'elus')
     }
   },
 
   onPlay() {
-    if (!this.pet) return
-    const boleh = canPlay(this.pet, Date.now())
-    if (!boleh.ok) {
-      this.act(() => boleh)
-      return
-    }
-    this.hentikanAksi()
-    this.pilih = true
-    this.x = 0
-    this.tujuan = 0
-    this.render()
+    if (this.pet) this.pilihan('main', canPlay(this.pet, Date.now()))
   },
 
   onCatch() { this.mulaiTangkap() },
@@ -540,7 +663,7 @@ export default {
   geserLajur(arah) {
     if (!this.g || this.g.jenis !== 'tangkap') return
     this.g.lajur = Math.max(0, Math.min(2, this.g.lajur + arah))
-    this.render()
+    this.segarkan()
   },
 
   onKiri() { this.geserLajur(-1) },
@@ -549,16 +672,17 @@ export default {
   onJump() {
     if (!this.g || this.g.jenis !== 'lompat' || this.g.lompat >= 0) return
     this.g.lompat = 0
-    this.render()
+    this.segarkan()
   },
 
   buka(layar) {
     if (!this.pet || isEgg(this.pet) || this.g) return
     this.layar = layar
-    this.render()
+    this.segarkan()
   },
 
   onMisi() { this.buka('misi') },
+  onAtur() { this.buka('atur') },
 
   onLemari() {
     if (!this.pet) return
@@ -568,19 +692,29 @@ export default {
   },
 
   onBack() {
-    this.layar = 'rumah'
+    this.layar = this.layar === 'atur' ? 'misi' : 'rumah'
     this.tahan = 0
     this.hentikanAksi()
-    this.render()
+    this.segarkan()
     this.save()
   },
+
+  ubah(kunci) {
+    this.pet[kunci] = !this.pet[kunci]
+    this.bergetar('short')
+    this.segarkan()
+    this.save()
+  },
+
+  onHemat() { this.ubah('hemat') },
+  onGetar() { this.ubah('getar') },
 
   geser(jenis, arah) {
     const daftar = jenis === 'warna' ? WARNA : AKSESORI
     const kunci = jenis === 'warna' ? 'iWarna' : 'iAks'
     this[kunci] = (this[kunci] + arah + daftar.length) % daftar.length
     if (equip(this.pet, jenis, daftar[this[kunci]].id)) this.save()
-    this.render()
+    this.segarkan()
   },
 
   onAksKiri() { this.geser('aksesori', -1) },
@@ -594,11 +728,10 @@ export default {
       this.onBack()
     } else if (this.g || this.pilih) {
       this.g = null
-      this.pilih = false
+      this.pilih = ''
       this.x = 0
-      this.tujuan = 0
       this.tahan = 0
-      this.render()
+      this.segarkan()
     } else {
       this.save()
       app.terminate()

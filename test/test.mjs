@@ -48,4 +48,27 @@ for (const bad of ['', 'x', '{}', 'null', '{"kenyang":"1"}']) assert.equal(P.par
 const lama = { kenyang: 50, senang: 50, energi: 50, tidur: false, lahir: T, update: T, elus: 0, xp: 130, bersih: 40 }
 const m = P.parse(JSON.stringify(lama))
 assert.equal(P.isEgg(m), false); assert.equal(m.aksesori, 'pita'); assert.equal(m.warna, 'putih'); assert.equal(m.xp, 130)
+// jenis makanan
+p = hatched(); p.kenyang = 40; p.senang = 40; p.energi = 40
+assert.ok(P.feed(p, T, 'kue').ok); assert.deepEqual([p.kenyang, p.senang, p.energi], [55, 52, 40])
+assert.ok(P.feed(p, T, 'susu').ok); assert.deepEqual([p.kenyang, p.energi], [65, 55])
+assert.ok(P.feed(p, T, 'apel').ok); assert.equal(p.kenyang, 90); assert.equal(p.misiMakan, 3)
+p.kenyang = 95; assert.equal(P.canFeed(p, T).pesan, 'Sudah kenyang'); assert.equal(P.feed(p, T, 'kue').ok, false)
+
+// bonus harian: sekali sehari, bertambah kalau beruntun, kembali ke 1 kalau bolong
+assert.equal(P.visit(P.newPet(T), T), null)
+p = hatched(); assert.equal(p.beruntun, 1); assert.equal(P.visit(p, T + H), null)
+assert.equal(P.visit(p, T + 24 * H).pesan, 'Hari ke-2! +2 XP'); assert.equal(P.visit(p, T + 25 * H), null)
+for (let h = 2; h <= 6; h++) P.visit(p, T + h * 24 * H)
+assert.equal(p.beruntun, 7); assert.equal(p.xp, 2 + 3 + 4 + 5 + 5 + 5)
+assert.equal(P.visit(p, T + 9 * 24 * H).pesan, 'Hari ke-1! +1 XP'); assert.equal(p.beruntun, 1)
+
+// rekor
+p = hatched(); assert.ok(P.rekor(p, 'Tangkap', 5)); assert.equal(P.rekor(p, 'Tangkap', 5), false)
+assert.ok(P.rekor(p, 'Lompat', 1)); assert.deepEqual([p.rekorTangkap, p.rekorLompat], [5, 1])
+
+// data versi 2.1 dilengkapi dengan bawaan
+const v21 = hatched(); for (const k of ['beruntun', 'kunjung', 'rekorTangkap', 'rekorLompat', 'hemat', 'getar']) delete v21[k]
+const v22 = P.parse(JSON.stringify(v21))
+assert.deepEqual([v22.beruntun, v22.kunjung, v22.rekorTangkap, v22.hemat, v22.getar], [0, '', 0, false, true])
 console.log('semua tes logika lulus')

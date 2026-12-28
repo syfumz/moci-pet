@@ -259,9 +259,7 @@ def draw(stage, color, face):
         else:
             d.ellipse([cx - 34, mouth - 24, cx + 34, mouth + 34], fill=INK)
             for x, y in [(cx - 150, mouth + 30), (cx + 140, mouth + 8), (cx + 176, mouth + 60)]:
-                d.ellipse([x, y, x + 28, y + 28], fill=(238, 82, 76, 255))
-        apple(im, d, cx, mouth + (116 if face == 'makan1' else 92), 70 if face == 'makan1' else 52, line)
-        d = ImageDraw.Draw(im)
+                d.ellipse([x, y, x + 28, y + 28], fill=(226, 168, 96, 255))
     elif face in ('mandi1', 'mandi2'):
         shut_happy()
         smile_w(mouth)
@@ -421,8 +419,13 @@ def egg(cracks):
     return im
 
 def scene(w, h, kind):
-    """Latar: 'siang', 'sore', atau 'malam'. Sudut membulat."""
+    """Latar: 'siang', 'sore', 'malam', atau 'hemat'. Sudut membulat."""
     W, H = w * 2, h * 2
+    if kind == 'hemat':  # hampir seluruhnya hitam: piksel hitam AMOLED tidak menyala
+        im = Image.new('RGBA', (W, H), (0, 0, 0, 255))
+        d = ImageDraw.Draw(im)
+        d.arc([-W * .2, H * .88, W * 1.2, H * 1.9], 220, 320, fill=(58, 52, 96, 255), width=max(2, int(W * .008)))
+        return im.resize((w, h), Image.LANCZOS)
     night = kind == 'malam'
     top, bot = {'siang': ((112, 184, 244), (214, 240, 255)), 'sore': ((248, 150, 128), (255, 222, 164)),
                 'malam': ((28, 26, 68), (70, 58, 138))}[kind]
@@ -469,7 +472,8 @@ def scene(w, h, kind):
 
 ICONS = {'makan': (240, 100, 80), 'main': (44, 176, 112), 'mandi': (44, 146, 222), 'tidur': (112, 96, 228),
          'bangun': (244, 160, 44), 'kiri': (44, 176, 112), 'kanan': (44, 146, 222),
-         'tangkap': (232, 112, 60), 'lompat': (44, 146, 222), 'misi': (232, 158, 36), 'lemari': (226, 92, 150), 'kembali': (100, 100, 128)}
+         'tangkap': (232, 112, 60), 'lompat': (44, 146, 222), 'misi': (232, 158, 36), 'lemari': (226, 92, 150), 'kembali': (100, 100, 128),
+         'kue': (222, 92, 150), 'susu': (90, 140, 224), 'atur': (100, 100, 128)}
 
 def icon(name, size):
     n = 256
@@ -514,6 +518,21 @@ def icon(name, size):
     elif name == 'lompat':
         d.polygon([(128, 40), (60, 116), (100, 116), (100, 170), (156, 170), (156, 116), (196, 116)], fill=WHITE)
         d.rounded_rectangle([70, 190, 186, 212], radius=11, fill=WHITE)
+    elif name == 'kue':
+        d.polygon([(70, 138), (186, 138), (166, 206), (90, 206)], fill=WHITE)
+        for x, y, r in [(92, 124, 32), (128, 104, 44), (164, 124, 32)]:
+            d.ellipse([x - r, y - r, x + r, y + r], fill=WHITE)
+        d.ellipse([112, 36, 144, 68], fill=WHITE)
+    elif name == 'susu':
+        d.rounded_rectangle([102, 42, 154, 74], radius=10, fill=WHITE)
+        d.rounded_rectangle([76, 66, 180, 212], radius=34, fill=WHITE)
+        d.rectangle([84, 122, 172, 164], fill=color)
+    elif name == 'atur':  # roda gigi
+        for k in range(8):
+            t = k * math.pi / 4
+            d.line([(128, 124), (128 + 82 * math.cos(t), 124 + 82 * math.sin(t))], fill=WHITE, width=34)
+        d.ellipse([68, 64, 188, 184], fill=WHITE)
+        d.ellipse([102, 98, 154, 150], fill=color)
     elif name == 'misi':
         pts = []
         for k in range(10):
@@ -530,7 +549,7 @@ def icon(name, size):
         d.line([(128 - s * 26, 68), (128 + s * 34, 124), (128 - s * 26, 180)], fill=WHITE, width=30, joint='curve')
     return im.resize((size, size), Image.LANCZOS)
 
-FX = ['apel', 'bintang', 'hati', 'gelembung', 'awan', 'batu']
+FX = ['apel', 'kue', 'susu', 'bintang', 'hati', 'gelembung', 'awan', 'batu']
 
 def effect(name, size):
     # benda kecil yang bergerak di layar
@@ -542,6 +561,22 @@ def effect(name, size):
         apple(im, d, 512, 600, 340, rgb)
         d = ImageDraw.Draw(im)
         d.arc([172, 260, 852, 940], 0, 360, fill=line, width=44)
+    elif name == 'kue':
+        d.polygon([(230, 560), (794, 560), (700, 930), (324, 930)], fill=(226, 168, 96, 255))
+        d.line([(230, 560), (324, 930), (700, 930), (794, 560)], fill=line, width=48, joint='curve')
+        for x in (400, 512, 624):
+            d.line([(x, 620), (x, 870)], fill=(190, 130, 70, 255), width=36)
+        puffs = [(320, 500, 150), (512, 420, 200), (704, 500, 150)]
+        for grow, color in [(40, line), (0, (255, 160, 196, 255))]:
+            for x, y, r in puffs:
+                d.ellipse([x - r - grow, y - r - grow, x + r + grow, y + r + grow], fill=color)
+        d.ellipse([440, 100, 584, 244], fill=(238, 82, 76, 255), outline=line, width=36)
+    elif name == 'susu':
+        d.rounded_rectangle([392, 100, 632, 250], radius=40, fill=(104, 160, 232, 255), outline=line, width=44)
+        d.rounded_rectangle([272, 220, 752, 940], radius=150, fill=WHITE, outline=line, width=48)
+        d.rectangle([296, 500, 728, 720], fill=(255, 214, 90, 255))
+        for x in (440, 584):
+            d.ellipse([x - 36, 560, x + 36, 650], fill=INK)
     elif name == 'bintang':
         pts = []
         for k in range(10):
@@ -602,7 +637,7 @@ def export(folder, pet, stage_size, button, small, item):
             save(master(('acc', st, acc)), pet, f'{folder}/a_{st}_{acc}.png')
     for k in range(3):
         save(master(('egg', k)), pet, f'{folder}/telur{k}.png')
-    for kind in ('siang', 'sore', 'malam'):
+    for kind in ('siang', 'sore', 'malam', 'hemat'):
         scene(*stage_size, kind).save(f'{folder}/{kind}.png', optimize=True)
     for name in FX:
         effect(name, item).save(f'{folder}/fx_{name}.png', optimize=True)

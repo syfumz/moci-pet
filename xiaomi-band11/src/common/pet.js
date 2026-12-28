@@ -32,13 +32,21 @@ export const TAHAP = [
   { id: 'dewasa', nama: 'Dewasa', lv: 8 }
 ]
 
+export const MAKANAN = {
+  apel: { kenyang: 25, senang: 0, energi: 0, bersih: -5, pesan: 'Nyam nyam!' },
+  kue: { kenyang: 15, senang: 12, energi: 0, bersih: -8, pesan: 'Manis!' },
+  susu: { kenyang: 10, senang: 0, energi: 15, bersih: 0, pesan: 'Segar bertenaga!' }
+}
+export const BONUS_HARIAN_MAKS = 5
+
 const clamp = (v) => Math.max(0, Math.min(100, v))
 
 export function newPet(now) {
   return {
     kenyang: 80, senang: 80, energi: 80, bersih: 80, xp: 0, tidur: false,
     lahir: now, update: now, elus: 0, ketuk: 0, warna: 'putih', aksesori: 'polos',
-    hari: '', misiMakan: 0, misiMain: 0, misiMandi: 0, misiKlaim: false
+    hari: '', misiMakan: 0, misiMain: 0, misiMandi: 0, misiKlaim: false,
+    beruntun: 0, kunjung: '', rekorTangkap: 0, rekorLompat: 0, hemat: false, getar: true
   }
 }
 
@@ -78,6 +86,8 @@ export function crack(pet, now) {
   pet.update = now
   if (isEgg(pet)) return { ok: true, pesan: pet.ketuk === 1 ? 'Krek...' : 'Sedikit lagi!' }
   pet.lahir = now
+  pet.beruntun = 1
+  pet.kunjung = dayKey(now)
   return { ok: true, pesan: 'Halo! Aku Moci', menetas: true }
 }
 
@@ -156,13 +166,41 @@ function busy(pet, now) {
   return null
 }
 
-export function feed(pet, now) {
+export function canFeed(pet, now) {
   const tolak = busy(pet, now)
   if (tolak) return tolak
   if (pet.kenyang >= 95) return { ok: false, pesan: 'Sudah kenyang' }
-  pet.kenyang = clamp(pet.kenyang + 25)
-  pet.bersih = clamp(pet.bersih - 5)
-  return reward(pet, now, 2, 'Nyam nyam!', 'misiMakan')
+  return { ok: true, pesan: '' }
+}
+
+export function feed(pet, now, jenis) {
+  const boleh = canFeed(pet, now)
+  if (!boleh.ok) return boleh
+  const makanan = MAKANAN[jenis] || MAKANAN.apel
+  const keys = ['kenyang', 'senang', 'energi', 'bersih']
+  keys.forEach((k) => { pet[k] = clamp(pet[k] + makanan[k]) })
+  return reward(pet, now, 2, makanan.pesan, 'misiMakan')
+}
+
+// Dipanggil saat app dibuka. Bonus XP sekali sehari, makin besar kalau rutin.
+export function visit(pet, now) {
+  const hari = dayKey(now)
+  if (isEgg(pet) || pet.kunjung === hari) return null
+  const d = new Date(now)
+  const kemarin = dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1).getTime())
+  pet.beruntun = pet.kunjung === kemarin ? pet.beruntun + 1 : 1
+  pet.kunjung = hari
+  tick(pet, now)
+  const xp = Math.min(pet.beruntun, BONUS_HARIAN_MAKS)
+  return reward(pet, now, xp, 'Hari ke-' + pet.beruntun + '! +' + xp + ' XP')
+}
+
+// jenis: 'Tangkap' atau 'Lompat'. true kalau memecahkan rekor
+export function rekor(pet, jenis, skor) {
+  const key = 'rekor' + jenis
+  if (skor <= pet[key]) return false
+  pet[key] = skor
+  return true
 }
 
 export function bath(pet, now) {

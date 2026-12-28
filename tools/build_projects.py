@@ -4,15 +4,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import art
 OUT = os.path.join(HERE, '..')
-VERSI, KODE = '2.1.0', 5
+VERSI, KODE = '2.2.0', 6
 
 DEVICES = {
     'redmi-watch6': dict(W=432, H=514, top=10, small=46, titleW=200, title=24, xpW=120, stageW=392, stageH=266,
                          pet=236, petTop=24, msg=22, cell=96, icon=70, barW=56, barH=8, label=18,
-                         item=56, lTop=20, preview=208, arrowRow=58, nameW=170, font=22, info=30),
+                         item=56, tombolW=300, lTop=20, preview=208, arrowRow=58, nameW=170, font=22, info=30),
     'xiaomi-band11': dict(W=212, H=520, top=40, small=32, titleW=112, title=16, xpW=72, stageW=196, stageH=186,
                           pet=168, petTop=16, msg=18, cell=82, icon=50, barW=48, barH=6, label=16,
-                          item=34, lTop=32, preview=140, arrowRow=46, nameW=112, font=18, info=24),
+                          item=34, tombolW=188, lTop=32, preview=140, arrowRow=46, nameW=112, font=18, info=24),
 }
 
 def image(cls, src, fn=None, extra=''):
@@ -42,7 +42,12 @@ def dock(name):
     tangkap = button('onCatch', '/common/btn_tangkap.png', 'Tangkap')
     lompat = button('onHop', '/common/btn_lompat.png', 'Lompat')
     loncat = button('onJump', '/common/btn_lompat.png', 'Lompat!')
-    return '\n'.join([block('adaTombol', normal), block('adaPilihan', [row([tangkap, lompat])]),
+    apel = button('onApel', '/common/btn_makan.png', 'Apel')
+    kue = button('onKue', '/common/btn_kue.png', 'Kue')
+    susu = button('onSusu', '/common/btn_susu.png', 'Susu')
+    makanan = [row([apel, kue, susu])] if name == 'redmi-watch6' else [row([apel, kue]), row([susu])]
+    return '\n'.join([block('adaTombol', normal), block('adaMakanan', makanan),
+                      block('adaPilihan', [row([tangkap, lompat])]),
                       block('adaTangkap', [row([kiri, kanan])]), block('adaLompat', [row([loncat])])])
 
 def selector(kiri, kanan, teks):
@@ -54,7 +59,8 @@ def selector(kiri, kanan, teks):
 
 def template(name):
     misi = '\n'.join(f'      <text class="info">{{{{{k}}}}}</text>' for k in ('misiMakan', 'misiMain', 'misiMandi'))
-    info = '\n'.join(f'      <text class="info redup">{{{{{k}}}}}</text>' for k in ('infoKenyang', 'infoSenang', 'infoBersih', 'infoEnergi', 'infoUmur'))
+    keys = ('infoAtas', 'infoBawah', 'infoBeruntun', 'infoTangkap', 'infoLompat', 'infoUmur')
+    info = '\n'.join(f'      <text class="info redup">{{{{{k}}}}}</text>' for k in keys)
     return f'''<template>
   <div class="page" onswipe="onSwipe">
     <div class="layar" if="{{{{rumah}}}}">
@@ -89,6 +95,16 @@ def template(name):
 {misi}
       <text class="hadiah">{{{{misiHadiah}}}}</text>
 {info}
+      <div class="bawah">
+        {image('kecil', '/common/kecil_kembali.png', 'onBack')}
+        {image('kecil jarak', '/common/kecil_atur.png', 'onAtur')}
+      </div>
+    </div>
+    <div class="layar" if="{{{{diAtur}}}}">
+      <text class="kepala">Pengaturan</text>
+      <div class="tombol" onclick="onHemat"><text class="tteks">{{{{teksHemat}}}}</text></div>
+      <text class="info redup kecil-teks">Latar gelap, Moci diam</text>
+      <div class="tombol" onclick="onGetar"><text class="tteks">{{{{teksGetar}}}}</text></div>
       {image('kecil kembali', '/common/kecil_kembali.png', 'onBack')}
     </div>
     <div class="layar" if="{{{{diLemari}}}}">
@@ -141,7 +157,12 @@ def css(name, c):
 .coba-img {{ width: {c['preview']}px; height: {c['preview']}px; }}
 .pilih {{ width: {c['W']}px; height: {c['arrowRow']}px; justify-content: center; align-items: center; }}
 .nama {{ width: {c['nameW']}px; text-align: center; font-size: {c['font']}px; color: #ffffff; }}
-.kembali {{ margin-top: 8px; }}'''
+.kembali {{ margin-top: 8px; }}
+.bawah {{ width: {c['W']}px; height: {c['small']}px; margin-top: 4px; justify-content: center; }}
+.jarak {{ margin-left: 24px; }}
+.tombol {{ width: {c['tombolW']}px; height: {c['font']+30}px; margin-top: 16px; border-radius: {(c['font']+30)//2}px; background-color: #24223a; justify-content: center; align-items: center; }}
+.tteks {{ width: {c['tombolW']}px; text-align: center; font-size: {c['font']}px; color: #ffffff; }}
+.kecil-teks {{ margin-top: 4px; font-size: {c['label']}px; }}'''
 
 def build():
     script = open(os.path.join(HERE, 'page.js'), encoding='utf-8').read()

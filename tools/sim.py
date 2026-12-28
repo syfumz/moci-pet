@@ -12,9 +12,26 @@ const STORE = {}, LOG = { vibrate: [], exit: 0 }
 const storage = { get(o) { o.success(STORE[o.key] || '') }, set(o) { STORE[o.key] = o.value } }
 const vibrator = { vibrate(o) { LOG.vibrate.push(o.mode) } }
 const app = { terminate() { LOG.exit++ } }
-let TIMER = null
-window.setInterval = (fn) => { TIMER = fn; return 1 }
-window.clearInterval = () => { TIMER = null }
+// jam tiruan, supaya timer bisa dimajukan tanpa menunggu
+const Q = new Map(); let QID = 0, VT = 0
+window.WAKE = 0; window.ONWAKE = null
+window.setTimeout = (fn, d) => { Q.set(++QID, { at: VT + d, fn, every: 0 }); return QID }
+window.setInterval = (fn, d) => { Q.set(++QID, { at: VT + d, fn, every: d }); return QID }
+window.clearTimeout = window.clearInterval = (id) => { Q.delete(id) }
+window.run_ = (ms) => {
+  const end = VT + ms
+  for (;;) {
+    let next = null
+    for (const [id, t] of Q) if (t.at <= end && (!next || t.at < next[1].at)) next = [id, t]
+    if (!next) break
+    const [id, t] = next
+    VT = t.at
+    if (t.every) t.at += t.every; else Q.delete(id)
+    t.fn(); WAKE++
+    if (ONWAKE) ONWAKE()
+  }
+  VT = end
+}
 %(logic)s
 %(script)s
 const vm = Object.assign({}, PAGE.private, PAGE)
@@ -45,7 +62,7 @@ function paint() {
   if (doc.querySelector('parsererror')) throw new Error(doc.querySelector('parsererror').textContent)
   document.getElementById('shell').replaceChildren(node(doc.documentElement))
 }
-window.frames_ = (n) => { for (let i = 0; i < n; i++) if (TIMER) TIMER(); paint() }
+window.frames_ = (n) => { run_(n * 150); paint() }
 vm.onShow(); paint()
 '''
 
@@ -74,13 +91,13 @@ def shot(page, dev):
     bawah = page.evaluate('Math.max(...[...document.querySelectorAll(".layar > *")].map(e=>e.getBoundingClientRect().bottom))')
     assert bawah <= h, f'{dev}: isi layar setinggi {bawah}, layar hanya {h}'
     # semua tombol (lingkaran) harus utuh di dalam bentuk layar, dan judul satu baris
-    potong = page.evaluate('''([W, H, R]) => [...document.querySelectorAll("img.kecil, img.ikon")].filter(e => e.offsetParent).filter(e => {
+    potong = page.evaluate('''([W, H, R]) => [...document.querySelectorAll("img.kecil, img.ikon, div.tombol")].filter(e => e.offsetParent).filter(e => {
         const b = e.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, r = b.width / 2
         const cx = Math.min(Math.max(x, R), W - R), cy = Math.min(Math.max(y, R), H - R)
         return Math.hypot(x - cx, y - cy) + r > R + 1 && (x !== cx || y !== cy)
     }).map(e => e.src.split("/").pop())''', [w, h, RADIUS[dev]])
     assert not potong, f'{dev}: tombol terpotong: {potong}'
-    bungkus = page.evaluate('[...document.querySelectorAll(".judul, .pesan, .nama, .info, .label")].filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)')
+    bungkus = page.evaluate('[...document.querySelectorAll(".judul, .pesan, .nama, .info, .label, .tteks, .hadiah")].filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)')
     assert not bungkus, f'{dev}: teks tidak muat: {bungkus}'
     png = page.screenshot(clip={'x': 0, 'y': 0, 'width': w, 'height': h})
     import base64
@@ -111,6 +128,9 @@ def flow(browser, dev):
     # rawat
     ev('vm.pet.kenyang = 40; vm.pet.bersih = 50; paint()')
     click('onFeed')
+    assert saved()['kenyang'] == 40 or ev('vm.pet.kenyang') == 40
+    shots['makanan'] = shot(page, dev)
+    click('onApel')
     ev('frames_(3)')
     assert saved()['kenyang'] == 65 and ev('vm.adaA') and 'apel' in ev('vm.aSrc')
     shots['apel'] = shot(page, dev)
@@ -122,6 +142,12 @@ def flow(browser, dev):
     ev('frames_(5)')
     assert saved()['bersih'] == 100 and '_mandi' in ev('vm.badan')
     shots['mandi'] = shot(page, dev)
+    ev('frames_(26)')
+
+    # makanan lain
+    ev('frames_(26); vm.pet.kenyang = 40; vm.pet.senang = 40; paint()')
+    click('onFeed'); click('onKue')
+    assert saved()['senang'] == 52 and saved()['kenyang'] == 55 and 'kue' in ev('vm.aSrc')
     ev('frames_(26)')
 
     # game tangkap: pemain yang menghindari awan dapat hasil penuh
@@ -139,6 +165,7 @@ def flow(browser, dev):
     pesan = ev('vm.pesan')
     assert pesan == 'Hebat!' or 'level' in pesan or 'XP' in pesan, pesan
     assert saved()['misiMain'] == 1 and ev('vm.aksi') in ('menang', 'pesta')
+    assert saved()['rekorTangkap'] >= 1, saved()['rekorTangkap']
     ev('frames_(26)')
 
     # game lompat: lompat saat batu mendekat = lolos, diam saja = kena semua
@@ -156,13 +183,27 @@ def flow(browser, dev):
                     shots['lompat'] = shot(page, dev)
             ev('frames_(1)')
         assert terbanyak >= 5 if pintar else terbanyak == 0, (dev, pintar, terbanyak)
+        assert saved()['rekorLompat'] >= 5
         ev('frames_(26)')
 
     # misi
     click('onMisi')
-    assert 'Makan  1/2' == ev('vm.misiMakan')
+    assert 'Makan  2/2' == ev('vm.misiMakan')
     shots['misi'] = shot(page, dev)
-    click('onBack')
+
+    # pengaturan: mode hemat dan getar
+    click('onAtur')
+    click('onHemat'); click('onGetar')
+    assert saved()['hemat'] and not saved()['getar']
+    shots['atur'] = shot(page, dev)
+    getar = ev('LOG.vibrate.length')
+    click('onBack'); click('onBack')
+    assert ev('vm.layar') == 'rumah' and 'hemat' in ev('vm.latar')
+    click('onPanggung')
+    assert ev('LOG.vibrate.length') == getar
+    ev('frames_(26)')
+    shots['hemat'] = shot(page, dev)
+    ev('vm.pet.hemat = false; vm.pet.getar = true; paint()')
 
     # lemari: yang terkunci hanya bisa diintip
     ev('vm.pet.xp = 40; paint()')
@@ -188,6 +229,20 @@ def flow(browser, dev):
     ev('vm.pet.bersih = 10; vm.pet.energi = 80; vm.pet.xp = 70; vm.pet.warna = "putih"; vm.pet.aksesori = "topi"; window.NOW += 8 * 3600000; vm.pet.update = window.NOW; frames_(26)')
     assert '_kotor' in ev('vm.badan')
     shots['butuh'] = shot(page, dev)
+    # dibiarkan: animasi berhenti, lalu hidup lagi saat disentuh
+    ev('run_(30000)')
+    assert ev('!vm.gaya && !vm.aksi && vm.jedaAktif === 60000'), ev('[vm.gaya, vm.aksi, vm.jedaAktif]')
+    ev('WAKE = 0; run_(180000)')
+    assert ev('WAKE') == 3, ev('WAKE')
+    click('onPanggung')
+    assert ev('vm.jedaAktif') == 150
+
+    # dibuka lagi besoknya: bonus hari beruntun
+    ev('vm.onHide(); window.NOW += 24 * 3600000; vm.onShow(); paint()')
+    assert saved()['beruntun'] == 2 and 'Hari ke-2' in ev('vm.pesan'), ev('vm.pesan')
+    ev('vm.onHide(); window.NOW += 24 * 3600000; vm.onShow(); paint()')
+    assert saved()['beruntun'] == 3
+
     ev('vm.onSwipe({direction: "right"})')
     assert ev('LOG.exit') == 1
     assert not errors, errors
@@ -201,12 +256,12 @@ if __name__ == '__main__':
         rows = []
         for dev in RADIUS:
             s = flow(b, dev)
-            rows.append('<div>' + ''.join(s[k] for k in ['telur', 'apel', 'makan', 'mandi', 'pilih']) + '</div>')
-            rows.append('<div>' + ''.join(s[k] for k in ['game', 'lompat', 'lemari', 'tidur', 'butuh']) + '</div>')
+            rows.append('<div>' + ''.join(s[k] for k in ['telur', 'makanan', 'apel', 'makan', 'mandi', 'pilih', 'game']) + '</div>')
+            rows.append('<div>' + ''.join(s[k] for k in ['lompat', 'misi', 'atur', 'hemat', 'lemari', 'tidur', 'butuh']) + '</div>')
         tmp = pathlib.Path(tempfile.mkdtemp()) / 'grid.html'
         tmp.write_text('<style>body{margin:0;background:#d9d9de}#g{display:flex;flex-direction:column;gap:24px;padding:24px;width:max-content}'
                        '#g div{display:flex;gap:24px}</style><div id="g">' + ''.join(rows) + '</div>')
-        pg = b.new_page(viewport={'width': 2400, 'height': 2200})
+        pg = b.new_page(viewport={'width': 3300, 'height': 2300})
         pg.goto(tmp.as_uri())
         pg.locator('#g').screenshot(path=str(ROOT / 'docs/preview.png'))
         b.close()
